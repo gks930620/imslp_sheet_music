@@ -82,9 +82,12 @@ describe("HomePage — 인기곡", () => {
   it("인기곡 0개 → 영역 자체를 표시하지 않는다 (빈 채로 자리를 남기지 않는다, 기획 §11-3-6)", async () => {
     mockHome({ popular: [] });
     renderWithProviders(<HomePage />);
-    // 작곡가 영역이 그려질 때까지 기다린 뒤 인기곡 자리가 아예 없음을 확인한다
+    // 작곡가 영역이 그려질 때까지 기다린다. 인기곡은 독립 요청이라 아직 로딩 중일 수 있고,
+    // 로딩 중에는 제목+스켈레톤이 보인다(HomePage showPopular) — 로딩이 끝나 영역이 사라지는 것까지 기다린 뒤 검사한다.
+    // (기다리지 않으면 쇼팽이 먼저 그려진 순간의 로딩 중 제목을 보고 간헐 실패한다)
     await findText("쇼팽");
-    expect(screen.queryByRole("heading", { name: /인기곡/ })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("heading", { name: /인기곡/ })).not.toBeInTheDocument());
+    expect(document.querySelector(".skeleton-row")).not.toBeInTheDocument();
     expectNoText("아직 등록된 곡이 없어요");
     expect(screen.getByPlaceholderText(PLACEHOLDER)).toBeInTheDocument();
   });
