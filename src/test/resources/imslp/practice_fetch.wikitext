@@ -1,0 +1,93 @@
+{{#fte:imslppage
+
+| *****AUDIO***** =
+| *****FILES***** =
+====Complete====
+{{#fte:imslpfile
+|File Name 1=Practice_91001.pdf
+|File Description 1=Complete Score
+|Editor=
+|Image Type=Typeset
+|Scanner=Unknown
+|Publisher Information=Typesetter A, 2019.
+|Copyright=Creative Commons Attribution-ShareAlike 4.0
+|Misc. Notes=
+}}
+{{#fte:imslpfile
+|File Name 1=Practice_91002.pdf
+|File Description 1=Complete Score
+|Editor=
+|Image Type=Typeset
+|Scanner=Unknown
+|Publisher Information=Typesetter B, 2015.
+|Copyright=Creative Commons Attribution 4.0
+|Misc. Notes=
+}}
+{{#fte:imslpfile
+|File Name 1=Practice_91003.pdf
+|File Description 1=Complete Score
+|Editor=Sigmund Lebert
+|Image Type=Normal Scan
+|Scanner=Unknown
+|Publisher Information=Stuttgart: J.G. Cotta, 1900. Plate 1234.
+|Copyright=Public Domain
+|Misc. Notes=
+}}
+{{#fte:imslpfile
+|File Name 1=Practice_91004.pdf
+|File Description 1=Complete Score
+|Editor=
+|Image Type=Normal Scan
+|Scanner=Unknown
+|Publisher Information=Leipzig: Breitkopf und Härtel, 1870. Plate 5678.
+|Copyright=Public Domain
+|Misc. Notes=
+}}
+{{#fte:imslpfile
+|File Name 1=Practice_91005.pdf
+|File Description 1=Complete Score
+|Editor=
+|Image Type=Manuscript Scan
+|Scanner=Unknown
+|Publisher Information=Holograph manuscript, 1810.
+|Copyright=Public Domain
+|Misc. Notes=
+}}
+{{#fte:imslpfile
+|File Name 1=Practice_91006.pdf
+|File Description 1=Complete Score
+|Editor=
+|Image Type=Typeset
+|Scanner=Unknown
+|Publisher Information=Modern NC Typesetter, 2020.
+|Copyright=Creative Commons Attribution-NonCommercial 4.0
+|Misc. Notes=
+}}
+{{#fte:imslpfile
+|File Name 1=Practice_91007.pdf
+|File Description 1=Complete Score
+|Editor=
+|Image Type=Manuscript Scan
+|Scanner=Unknown
+|Publisher Information=Bonn: Beethoven-Haus, 1810.
+|Copyright=Public Domain
+|Misc. Notes=
+}}
+{{#fte:imslpfile
+|File Name 1=Practice_91008.pdf
+|File Description 1=Color Cover
+|Editor=Sigmund Lebert
+|Image Type=Normal Scan
+|Scanner=Unknown
+|Publisher Information=Stuttgart: J.G. Cotta, 1905. Plate 4321.
+|Copyright=Public Domain
+|Misc. Notes=
+}}
+
+| *****WORK INFO*****
+
+|Work Title=Practice Piece
+|Opus/Catalogue Number=Op.99
+|Year/Date of Composition=1800
+|Instrumentation=piano
+| *****END OF TEMPLATE***** }}

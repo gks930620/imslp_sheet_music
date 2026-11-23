@@ -57,7 +57,7 @@ public class LocalDbInitModePostProcessor implements EnvironmentPostProcessor, O
                 new MapPropertySource(PROPERTY_SOURCE_NAME, Map.of(INIT_MODE_PROPERTY, mode)));
     }
 
-    /** {@code jdbc:h2:file:./data/devdb;MODE=MySQL;…} → {@code ./data/devdb.mv.db}. */
+    /** {@code jdbc:h2:file:./data/h2/devdb;MODE=MySQL;…} → {@code ./data/h2/devdb.mv.db}. */
     private Path dataFileOf(String url) {
         String path = url.substring(FILE_URL_PREFIX.length());
         int optionsAt = path.indexOf(';');

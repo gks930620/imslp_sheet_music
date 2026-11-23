@@ -149,6 +149,7 @@ class RecommendationHistoryApiIntegrationTest extends AdminApiTestSupport {
             assertThat(body).doesNotContain("decidedByNickname");
             assertThat(body).doesNotContain("candidateCount");
             assertThat(body).doesNotContain("MOST_IMSLP_DOWNLOADS");
+            assertThat(body).doesNotContain("PRACTICE_TIER");
             assertThat(body).doesNotContain("NOT_THIS_WORK");
             assertThat(body).doesNotContain("앞 추천은 관현악 총보였음");
         }

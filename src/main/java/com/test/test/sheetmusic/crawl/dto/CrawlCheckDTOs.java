@@ -100,6 +100,12 @@ public final class CrawlCheckDTOs {
 
         private Boolean fetchFiles;
 
+        /**
+         * 이 작업이 찾는 대상 구분 (02 §6-2, 2026-09-23 신설). 생략·공백 → PIANO(`Section.from` 이 파싱, 대소문자 무시).
+         * {@code ORCHESTRA} 는 서비스 계층에서 400 으로 막는다.
+         */
+        private String section;
+
         public boolean fetchFilesOrDefault() {
             return fetchFiles == null || fetchFiles;
         }

@@ -28,5 +28,8 @@ public enum RecommendWarning {
     ARRANGEMENT,
 
     /** 특정 악장만 들어 있다 — 곡 전체가 아니다. */
-    PARTIAL_SCOPE
+    PARTIAL_SCOPE,
+
+    /** 자필 원고·필사본이다 — 초보자가 읽고 치기 어렵다(기획 07 §4-1). 막지 않는다. */
+    MANUSCRIPT
 }

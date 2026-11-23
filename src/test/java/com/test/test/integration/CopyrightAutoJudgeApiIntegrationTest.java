@@ -107,9 +107,14 @@ class CopyrightAutoJudgeApiIntegrationTest extends AdminApiTestSupport {
             assertThat(edition.path("downloadable").asBoolean()).isFalse();
         }
 
-        // ===== 추천 자동 지정 =====
+        // ===== 추천 자동 지정 (02 §13-2 개정 — 옛 "다운로드 수 최대" 폐기) =====
+        // 곡 A 의 파일 있는 FREE 후보는 둘이다: pdNoEditor(편집자·연도 없음 → 계층 OLD_OR_UNDATED)와
+        // pdOldPublication(편집자 Sigmund Lebert + 출판 연도 → 계층 EDITED_PRINT). 계층이 위인 쪽이 추천이다.
+        // 둘 다 imslpDownloadCount 가 없으므로 이 결과는 "다운로드 수를 안 보고 계층으로 골랐다" 는 것 자체를 보여 준다.
         JsonNode workA = getWork(admin, f.workA);
-        assertThat(workA.path("recommendedEditionId").asLong()).isEqualTo(f.pdNoEditor);
+        assertThat(workA.path("recommendedEditionId").asLong())
+                .as("교정 인쇄본(편집자 표기 + 출판 연도)이 연도 없는 판본보다 위 계층이다 (02 §13-1)")
+                .isEqualTo(f.pdOldPublication);
         assertThat(workA.path("status").asText()).isEqualTo("READY");
 
         // 악장 발췌(scope=MOVEMENT)만 가진 곡은 FREE 여도 추천 대상이 아니다 → 계속 PREPARING
@@ -172,8 +177,8 @@ class CopyrightAutoJudgeApiIntegrationTest extends AdminApiTestSupport {
         assertThat(second.path("recommendedAssigned").asInt()).isZero();
         assertThat(sum(second.path("byRule"))).isZero();
 
-        // 이미 지정된 추천도 덮어쓰지 않는다
-        assertThat(getWork(admin, f.workA).path("recommendedEditionId").asLong()).isEqualTo(f.pdNoEditor);
+        // 이미 지정된 추천도 덮어쓰지 않는다 (추천 판본은 §13-1 계층 1위 = pdOldPublication)
+        assertThat(getWork(admin, f.workA).path("recommendedEditionId").asLong()).isEqualTo(f.pdOldPublication);
     }
 
     @Test
@@ -213,8 +218,9 @@ class CopyrightAutoJudgeApiIntegrationTest extends AdminApiTestSupport {
         assertThat(reverted.path("downloadable").asBoolean()).isFalse();
 
         // 추천 지정은 남지만 판정이 UNKNOWN 이라 다운로드는 닫힌다
+        // (추천은 §13-1 계층 1위인 pdOldPublication — 되돌리기는 판정만 건드리고 추천은 그대로 둔다)
         JsonNode workA = getWork(admin, f.workA);
-        assertThat(workA.path("recommendedEditionId").asLong()).isEqualTo(f.pdNoEditor);
+        assertThat(workA.path("recommendedEditionId").asLong()).isEqualTo(f.pdOldPublication);
         assertThat(workA.path("status").asText()).isEqualTo("UNKNOWN");
 
         // 사람이 판정한 것은 되돌리지 않는다
@@ -319,6 +325,11 @@ class CopyrightAutoJudgeApiIntegrationTest extends AdminApiTestSupport {
      *   <li>곡 D(같은 작곡가): 파일 있는 FREE 악장 발췌 1건만 — 추천 대상이 아님을 확인</li>
      *   <li>곡 B(사망 연도 없는 작곡가) / 곡 C(최근 사망 작곡가): 각 1건</li>
      * </ul>
+     *
+     * <p>곡 A 의 <b>추천 자동 지정 결과는 {@code pdOldPublication}</b> 이다(02 §13-2, 2026-11-23 개정).
+     * 파일 있는 FREE 후보 둘의 계층이 다르다 — {@code pdOldPublication} 은 편집자 표기 + 출판 연도라 {@code EDITED_PRINT},
+     * {@code pdNoEditor} 는 편집자·연도가 없어 {@code OLD_OR_UNDATED} 다. 둘 다 다운로드 수가 없으므로
+     * 이 픽스처는 "순위를 계층으로 가른다" 만 시험한다(다운로드 수 동점 처리는 {@code PracticeRankingTest} 담당).
      */
     private Fixture createFixture(Tokens admin) throws Exception {
         String id = uniq();

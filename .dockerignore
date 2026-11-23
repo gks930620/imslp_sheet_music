@@ -41,3 +41,8 @@ src/test/
 *.swp
 *~
 
+
+# 로컬 런타임 산출물 (2026-11-23 폴더 통합) — 이게 없으면 빌드 컨텍스트에
+# uploads 768MB + 로그 787MB + DB 백업 39MB 가 전부 올라간다.
+# 운영 업로드 경로는 FILE_UPLOAD_DIR=/app/uploads 로 별도다.
+data/

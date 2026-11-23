@@ -7,19 +7,17 @@ import com.test.test.sheetmusic.crawl.repository.CrawlItemRepository;
 import com.test.test.sheetmusic.crawl.repository.CrawlJobRepository;
 import com.test.test.sheetmusic.edition.EditionEntity;
 import com.test.test.sheetmusic.edition.EditionFileService;
-import com.test.test.sheetmusic.edition.EditionKind;
-import com.test.test.sheetmusic.edition.EditionScope;
-import com.test.test.sheetmusic.edition.LicenseCode;
+import com.test.test.sheetmusic.edition.PracticeRanking;
 import com.test.test.sheetmusic.edition.dto.EditionFileUploadDTO;
 import com.test.test.sheetmusic.edition.repository.EditionRepository;
 import com.test.test.sheetmusic.work.AliasSource;
 import com.test.test.sheetmusic.work.HiddenReason;
+import com.test.test.sheetmusic.work.Section;
 import com.test.test.sheetmusic.work.WorkEntity;
 import com.test.test.sheetmusic.work.repository.WorkRepository;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -35,8 +33,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Slf4j
 @RequiredArgsConstructor
 public class CrawlPersistService {
-
-    private static final int MAX_FILES_PER_WORK = 2;
 
     private final EditionRepository editionRepository;
     private final WorkRepository workRepository;
@@ -99,22 +95,29 @@ public class CrawlPersistService {
 
     // ===== 곡·판본 upsert (01_ERD §7) =====
 
+    /**
+     * 곡·판본 upsert (01_ERD §7, 02 §6-10). {@code targetSection} 은 <b>신규 곡을 만들 때만</b> {@code work.section}
+     * 을 정한다 — 이미 있는 곡(ATTACH/REFRESH)의 section 은 재수집이 절대 바꾸지 않는다(01_ERD §3-3, 02 §6-10).
+     * 편성 판정({@code matchesSection})은 신규·기존 곡 모두 이 작업의 {@code targetSection} 을 기준으로 한다.
+     */
     @Transactional
-    public CrawlUpsertResult upsertWork(ParsedWorkPage parsed, boolean pianoSolo) {
+    public CrawlUpsertResult upsertWork(ParsedWorkPage parsed, boolean matchesSection, Section targetSection) {
         ComposerEntity composer = upsertComposer(parsed);
         WorkEntity work = workRepository.findByImslpUrl(parsed.getCanonicalUrl()).orElse(null);
         if (work == null) {
             work = WorkEntity.builder()
                     .composer(composer)
+                    .section(targetSection)
                     .titleOriginal(parsed.getTitleOriginal())
                     .imslpUrl(parsed.getCanonicalUrl())
-                    .hidden(!pianoSolo)
-                    .hiddenReason(pianoSolo ? null : HiddenReason.NOT_PIANO_SOLO)
+                    .hidden(!matchesSection)
+                    .hiddenReason(matchesSection ? null : HiddenReason.forCrawlMismatch(targetSection))
                     .build();
             workRepository.save(work);
         } else {
             // 재수집(REFRESH·ATTACH)은 숨김을 다시 계산한다 — 수집이 숨긴 것만 수집이 푼다 (02 §6-11).
-            work.reopenIfCrawlerHid(pianoSolo);
+            // section 은 여기서 절대 건드리지 않는다 — 값을 바꾸는 것은 관리자뿐이다(02 §4-8-1).
+            work.reopenIfCrawlerHid(matchesSection);
         }
         work.fillImslpUrlIfBlank(parsed.getCanonicalUrl());
         work.fillMissingMetadata(parsed.getCompositionYear(), parsed.getMusicalKey(), parsed.getMovements());
@@ -134,7 +137,7 @@ public class CrawlPersistService {
                 .workId(work.getId())
                 .editionCount(editions.size())
                 .hidden(work.isHidden())
-                .fetchTargets(fetchTargets(editions))
+                .fetchTargets(fetchTargets(work))
                 .build();
     }
 
@@ -186,6 +189,7 @@ public class CrawlPersistService {
                     .imslpCopyrightText(parsed.getImslpCopyrightText())
                     .imslpLicenseCode(parsed.getImslpLicenseCode())
                     .imslpDownloadCount(parsed.getImslpDownloadCount())
+                    .imslpImageType(parsed.getImageType())
                     .pageCount(parsed.getPageCount())
                     .build();
             editionRepository.save(edition);
@@ -195,29 +199,19 @@ public class CrawlPersistService {
                     parsed.getPublishYear(), parsed.getPlateNumber(), parsed.getEditor(), parsed.getArranger(),
                     parsed.getScanner(), parsed.getImslpOriginalFileName(), parsed.getImslpFileUrl(),
                     parsed.getImslpCopyrightText(), parsed.getImslpLicenseCode(),
-                    parsed.getImslpDownloadCount(), parsed.getPageCount());
+                    parsed.getImslpDownloadCount(), parsed.getImageType(), parsed.getPageCount());
         }
         return edition;
     }
 
-    /** 01 §9-1 — 전체 악보·전곡·재배포 허용 표기 중 IMSLP 다운로드 수 상위 2개(이미 파일이 있으면 제외). */
-    private List<CrawlUpsertResult.FetchTarget> fetchTargets(List<EditionEntity> editions) {
-        List<EditionEntity> eligible = new ArrayList<>();
-        for (EditionEntity edition : editions) {
-            if (edition.getKind() == EditionKind.COMPLETE_SCORE
-                    && edition.getScope() == EditionScope.COMPLETE
-                    && LicenseCode.isRedistributable(edition.getImslpLicenseCode())
-                    && !edition.hasFile()) {
-                eligible.add(edition);
-            }
-        }
-        eligible.sort(Comparator
-                .comparingInt((EditionEntity e) -> e.getImslpDownloadCount() == null
-                        ? Integer.MIN_VALUE : e.getImslpDownloadCount()).reversed()
-                .thenComparing(EditionEntity::getId));
-
+    /**
+     * 받을 파일 (02 §13-7) — 그 곡의 <b>모든</b> 판본 중 연습용 기준 1위 + 성격이 다른 최고 순위 1개이고 아직 파일이 없는 것.
+     * 이미 파일이 있는 판본도 선택에 포함하므로 재수집을 반복해도 "다음 2등" 을 계속 받아 가지 않는다.
+     * 규칙은 {@link PracticeRanking#filesToFetch} 한 곳에만 산다(파일 계획 §13-8 과 공유).
+     */
+    private List<CrawlUpsertResult.FetchTarget> fetchTargets(WorkEntity work) {
         List<CrawlUpsertResult.FetchTarget> targets = new ArrayList<>();
-        for (EditionEntity edition : eligible.stream().limit(MAX_FILES_PER_WORK).toList()) {
+        for (EditionEntity edition : PracticeRanking.filesToFetch(editionRepository.findByWorkIdOrderByIdAsc(work.getId()))) {
             targets.add(CrawlUpsertResult.FetchTarget.builder()
                     .editionId(edition.getId())
                     .imslpFileId(edition.getImslpFileId())
@@ -265,9 +259,10 @@ public class CrawlPersistService {
         completeItem(jobId, CrawlItemStatus.SUCCESS, true);
     }
 
+    /** {@code message} 는 대상 구분마다 다르다(02 §6-4) — 호출부(워커)가 targetSection 으로 고른다. */
     @Transactional
-    public void finishItemHidden(Long jobId, Long itemId, Long workId, int editionCount) {
-        crawlItemRepository.findById(itemId).ifPresent(item -> item.markHidden(workId, editionCount));
+    public void finishItemHidden(Long jobId, Long itemId, Long workId, int editionCount, String message) {
+        crawlItemRepository.findById(itemId).ifPresent(item -> item.markHidden(workId, editionCount, message));
         completeItem(jobId, CrawlItemStatus.HIDDEN, true);
     }
 

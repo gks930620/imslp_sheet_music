@@ -82,7 +82,49 @@ public class RecommendationLogService {
         repository.deleteByWorkId(workId);
     }
 
+    /** 재선정 교체 (02 §13-9) — 처음 지정이 아니므로 직전 추천 스냅샷이 남는다. */
+    @Transactional
+    public void recordPracticeReassigned(Long workId, EditionEntity edition, EditionEntity previousEdition,
+                                         int candidateCount, String batchId, Instant decidedAt) {
+        repository.save(WorkRecommendationLogEntity.practiceReassigned(
+                workId, decidedAt, edition, previousEdition, candidateCount, batchId));
+    }
+
+    /** 재선정이 연습용 기준 밖 추천을 내림 (02 §13-9). */
+    @Transactional
+    public void recordPracticeCleared(Long workId, Long decidedByUserId, String decidedByNickname,
+                                      EditionEntity clearedEdition, String batchId, Instant decidedAt) {
+        repository.save(WorkRecommendationLogEntity.practiceCleared(
+                workId, decidedAt, decidedByUserId, decidedByNickname, clearedEdition, batchId));
+    }
+
+    /** 재선정 되돌리기 (02 §13-9). */
+    @Transactional
+    public void recordPracticeUndone(Long workId, EditionEntity edition, EditionEntity previousEdition,
+                                     String batchId, Instant decidedAt) {
+        repository.save(WorkRecommendationLogEntity.practiceUndone(workId, decidedAt, edition, previousEdition, batchId));
+    }
+
     // ===== 읽기 =====
+    /** 곡마다 맨 위(가장 최신) 줄 한 개 — 줄이 없는 곡은 결과에 없다. 재선정의 묶음 분류 기준이다(02 §13-9). */
+    @Transactional(readOnly = true)
+    public Map<Long, WorkRecommendationLogEntity> latestLineByWork(List<Long> workIds) {
+        Map<Long, WorkRecommendationLogEntity> result = new LinkedHashMap<>();
+        if (workIds == null || workIds.isEmpty()) {
+            return result;
+        }
+        for (WorkRecommendationLogEntity row : repository.findAllByWorkIdInOrderedForLatest(workIds)) {
+            result.putIfAbsent(row.getWorkId(), row);
+        }
+        return result;
+    }
+
+    /** 재선정 실행 한 번의 줄 (02 §13-9). */
+    @Transactional(readOnly = true)
+    public List<WorkRecommendationLogEntity> linesOfBatch(String batchId) {
+        return repository.findByBatchIdOrderByIdAsc(batchId);
+    }
+
 
     /** 곡 상세(§4-7-2) 안의 {@code recommendation} 객체 — 추천·기록이 없어도 객체는 항상 있다. */
     @Transactional(readOnly = true)

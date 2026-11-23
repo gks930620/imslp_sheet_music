@@ -37,6 +37,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 대기 시간 자체는 테스트 설정이 0ms 라 실제로 자지 않는다("어디서 불렀는가"만 본다).
  *
  * <p>2초 요청 간격({@code awaitRequestSlot})을 몇 번 어디에 두는지는 검증하지 않는다 — 구현 자유다.
+ *
+ * <p><b>파일 개수는 수단이다 (2026-11-23).</b> 이 파일이 지키는 성질은 "파일 1개마다 대기 페이지 → 카운트다운 → 파일",
+ * "대기는 항목당 1회가 아니라 파일당 1회", "받을 수 없는 파일 때문에 카운트다운을 태우지 않는다" 셋이다.
+ * 어느 파일을 몇 개 받는지는 {@code PracticeRanking.pickPair}(02 §13-7) 가 정하고, 그 규칙이 바뀌면 여기 숫자도 따라 바뀐다 —
+ * 월광 2개(#926972 → #32718) · 엘리제 1개(#103834). 장애를 심을 파일은 <b>그 곡이 두 번째로 받는 파일</b>이어야 한다
+ * (첫 파일이 성공해 있어야 "그때까지 받은 것은 남는다"·"남은 파일은 치지 않는다" 를 가를 수 있다).
  */
 @DisplayName("IMSLP 파일 대기 정책 (대기 페이지 → 15초 → 파일)")
 class ImslpFileWaitPolicyIntegrationTest extends CrawlTestSupport {
@@ -55,27 +61,33 @@ class ImslpFileWaitPolicyIntegrationTest extends CrawlTestSupport {
         JsonNode item = item(done, 1);
         assertThat(item.path("status").asText()).isEqualTo("SUCCESS");
         assertThat(item.path("fileCount").asInt()).isEqualTo(2);
-        assertThat(fakeImslp.getDownloadedFileIds()).containsExactly("32718", "00014");
+        assertThat(fakeImslp.getDownloadedFileIds()).containsExactly("926972", "32718");
 
         // 핵심: 대기는 대기 페이지를 받은 "뒤", 파일을 치기 "앞" 이다.
         assertThat(imslpCalls.fileEvents())
                 .as("브라우저와 같은 순서여야 한다 — 대기 페이지 → 카운트다운 → 파일 (기획 §9-1)")
-                .containsExactlyElementsOf(ImslpCallLog.expectedFileEvents("32718", "00014"));
+                .containsExactlyElementsOf(ImslpCallLog.expectedFileEvents("926972", "32718"));
         assertThat(imslpCalls.fileWaitCount()).isEqualTo(2);
     }
 
+    /**
+     * 항목 수와 파일 수가 <b>다른</b> 조합이어야 이 성질을 가를 수 있다. 월광 2개 + 엘리제 1개 = 항목 2 · 파일 3 이라
+     * "항목당 1회"(2회) 와 "파일당 1회"(3회) 가 서로 다른 값이 된다 — 곡마다 파일 수가 달라서 더 날카롭다.
+     */
     @Test
-    @DisplayName("수집 잡: 대기는 항목당 1회가 아니라 파일당 1회 — 곡 2개·파일 4개면 4회")
+    @DisplayName("수집 잡: 대기는 항목당 1회가 아니라 파일당 1회 — 곡 2개(파일 2+1)면 3회")
     void crawl_job_waits_once_per_file_not_once_per_item() throws Exception {
         Tokens admin = loginAdmin();
 
         long jobId = startJob(admin, true, MOONLIGHT, ELISE).path("id").asLong();
         awaitJobStatus(admin, jobId, "COMPLETED");
 
-        assertThat(fakeImslp.getDownloadedFileIds()).containsExactly("32718", "00014", "103834", "05929");
+        assertThat(fakeImslp.getDownloadedFileIds()).containsExactly("926972", "32718", "103834");
         assertThat(imslpCalls.fileEvents())
-                .containsExactlyElementsOf(ImslpCallLog.expectedFileEvents("32718", "00014", "103834", "05929"));
-        assertThat(imslpCalls.fileWaitCount()).isEqualTo(4);
+                .containsExactlyElementsOf(ImslpCallLog.expectedFileEvents("926972", "32718", "103834"));
+        assertThat(imslpCalls.fileWaitCount())
+                .as("항목 수(2)가 아니라 파일 수(3)만큼 기다린다")
+                .isEqualTo(3);
     }
 
     @Test
@@ -120,7 +132,7 @@ class ImslpFileWaitPolicyIntegrationTest extends CrawlTestSupport {
     @DisplayName("파일 호스트 무응답: 사유는 IMSLP_UNAVAILABLE, 단 저장된 판본 수·받은 파일 수는 남는다")
     void file_stage_unavailable_keeps_saved_counts() throws Exception {
         Tokens admin = loginAdmin();
-        fakeImslp.markFileUnavailable("00014");          // 두 번째 파일의 파일 호스트만 튕긴 상황
+        fakeImslp.markFileUnavailable("32718");          // 두 번째 파일(§13-7 의 '성격이 다른 칸')의 파일 호스트만 튕긴 상황
 
         long jobId = startJob(admin, true, MOONLIGHT).path("id").asLong();
         JsonNode done = awaitJobStatus(admin, jobId, "COMPLETED");
@@ -133,12 +145,12 @@ class ImslpFileWaitPolicyIntegrationTest extends CrawlTestSupport {
         assertThat(item.path("fileCount").asInt()).isEqualTo(1);
 
         JsonNode work = getWork(admin, item.path("workId").asLong());
-        assertThat(editionByImslpFileId(work, "32718").path("hasFile").asBoolean()).isTrue();
-        assertThat(editionByImslpFileId(work, "00014").path("hasFile").asBoolean()).isFalse();
+        assertThat(editionByImslpFileId(work, "926972").path("hasFile").asBoolean()).isTrue();
+        assertThat(editionByImslpFileId(work, "32718").path("hasFile").asBoolean()).isFalse();
 
         // 실패한 파일도 카운트다운은 지키고 나서 쳤다 — 대기 없이 파일을 친 흔적이 있으면 안 된다.
         assertThat(imslpCalls.fileEvents())
-                .containsExactlyElementsOf(ImslpCallLog.expectedFileEvents("32718", "00014"));
+                .containsExactlyElementsOf(ImslpCallLog.expectedFileEvents("926972", "32718"));
     }
 
     /**
@@ -152,7 +164,7 @@ class ImslpFileWaitPolicyIntegrationTest extends CrawlTestSupport {
     @DisplayName("대기 페이지가 무응답이면 카운트다운을 태우지 않고 파일도 치지 않는다")
     void wait_page_failure_does_not_burn_the_countdown() throws Exception {
         Tokens admin = loginAdmin();
-        fakeImslp.markFileWaitPageUnavailable("00014");   // 두 번째 파일의 대기 페이지가 봇 게이트에 튕긴 상황
+        fakeImslp.markFileWaitPageUnavailable("32718");   // 두 번째 파일의 대기 페이지가 봇 게이트에 튕긴 상황
 
         long jobId = startJob(admin, true, MOONLIGHT).path("id").asLong();
         JsonNode done = awaitJobStatus(admin, jobId, "COMPLETED");
@@ -164,10 +176,10 @@ class ImslpFileWaitPolicyIntegrationTest extends CrawlTestSupport {
 
         assertThat(fakeImslp.getDownloadedFileIds())
                 .as("주소를 못 얻었으면 파일 호스트를 치지 않는다")
-                .containsExactly("32718");
+                .containsExactly("926972");
         assertThat(imslpCalls.fileEvents())
                 .as("두 번째 파일은 대기 페이지에서 끝난다 — 그 뒤에 FILE_WAIT 가 붙으면 대기가 잘못된 자리에 있다는 뜻")
-                .containsExactly(resolveEvent("32718"), FILE_WAIT, downloadEvent("32718"), resolveEvent("00014"));
+                .containsExactly(resolveEvent("926972"), FILE_WAIT, downloadEvent("926972"), resolveEvent("32718"));
         assertThat(imslpCalls.fileWaitCount())
                 .as("받을 수 없는 파일 때문에 15초를 자면 안 된다")
                 .isEqualTo(1);

@@ -21,6 +21,7 @@ import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -102,6 +103,18 @@ public class EditionEntity {
     @Column(name = "imslp_download_count")
     private Integer imslpDownloadCount;
 
+    /**
+     * IMSLP 위키텍스트 {@code Image Type} 원문 (02 §13-6) — 거울 필드라 재수집이 <b>항상</b> 갱신한다.
+     * enum 이 아니다: IMSLP 가 값을 더해도 CHECK 사고가 나지 않게.
+     */
+    @Column(name = "imslp_image_type", length = 50)
+    private String imslpImageType;
+
+    /** 혼자 칠 수 없는 판본(4手·두 대 피아노·반주보)의 관리자 표시 (02 §13-5). */
+    @Column(name = "non_solo", nullable = false)
+    @ColumnDefault("false")
+    private boolean nonSolo;
+
     @Column(name = "page_count")
     private Integer pageCount;
 
@@ -166,7 +179,7 @@ public class EditionEntity {
                           String plateNumber, String editor, String arranger, String scanner,
                           String imslpFileId, String imslpOriginalFileName, String imslpFileUrl,
                           String imslpCopyrightText, LicenseCode imslpLicenseCode, Integer imslpDownloadCount,
-                          Integer pageCount, KoreaCopyright koreaCopyright, String copyrightNote,
+                          String imslpImageType, boolean nonSolo, Integer pageCount, KoreaCopyright koreaCopyright, String copyrightNote,
                           String ccLicenseName, String ccAttribution) {
         this.work = work;
         this.kind = kind;
@@ -186,6 +199,8 @@ public class EditionEntity {
         this.imslpCopyrightText = imslpCopyrightText;
         this.imslpLicenseCode = imslpLicenseCode;
         this.imslpDownloadCount = imslpDownloadCount;
+        this.imslpImageType = imslpImageType;
+        this.nonSolo = nonSolo;
         this.pageCount = pageCount;
         this.koreaCopyright = koreaCopyright == null ? KoreaCopyright.UNKNOWN : koreaCopyright;
         this.copyrightNote = copyrightNote;
@@ -216,7 +231,7 @@ public class EditionEntity {
     public void updateFromAdmin(EditionKind kind, EditionScope scope, Integer movementNumber, Integer pageCount,
                                 String publisher, Integer publishYear, String plateNumber, String editor,
                                 String arranger, String scanner, String imslpFileUrl, String imslpCopyrightText,
-                                String ccLicenseName, String ccAttribution, Instant editedAt) {
+                                String ccLicenseName, String ccAttribution, Boolean nonSolo, Instant editedAt) {
         this.kind = kind;
         this.scope = scope;
         this.movementNumber = scope == EditionScope.MOVEMENT ? movementNumber : null;
@@ -232,6 +247,10 @@ public class EditionEntity {
         this.imslpLicenseCode = LicenseCode.fromText(imslpCopyrightText);
         this.ccLicenseName = ccLicenseName;
         this.ccAttribution = ccAttribution;
+        // null(키 없음)이면 유지 — 전체 교체 PUT 이 표시를 조용히 지우지 않는다 (02 §13-4).
+        if (nonSolo != null) {
+            this.nonSolo = nonSolo;
+        }
         // 사람이 손댄 판본이라는 표시 — 재수집이 이 값을 되돌리지 않게 한다 (02 §6-12 (1)).
         this.adminEditedAt = editedAt;
     }
@@ -252,11 +271,12 @@ public class EditionEntity {
                                  String imslpDescription, String publisher, Integer publishYear, String plateNumber,
                                  String editor, String arranger, String scanner, String imslpOriginalFileName,
                                  String imslpFileUrl, String imslpCopyrightText, LicenseCode imslpLicenseCode,
-                                 Integer imslpDownloadCount, Integer htmlPageCount) {
+                                 Integer imslpDownloadCount, String imslpImageType, Integer htmlPageCount) {
         this.sectionLabel = sectionLabel;
         this.imslpDescription = imslpDescription;
         this.imslpOriginalFileName = imslpOriginalFileName;
         this.imslpDownloadCount = imslpDownloadCount;
+        this.imslpImageType = imslpImageType;
 
         if (this.adminEditedAt == null) {
             this.kind = kind;
@@ -385,10 +405,9 @@ public class EditionEntity {
         return hasFile() && this.koreaCopyright == KoreaCopyright.FREE;
     }
 
-    /** 추천 후보 자격 (01_ERD §3-3). */
-    public boolean isCandidateEligible() {
-        return isImslpCandidateEligible() && hasFile();
-    }
+    // 2026-11-23: isCandidateEligible() 제거. "전체·전곡 + 파일" 만으로 후보를 판단하던 옛 배지 규칙(01_ERD §3-3)의
+    // 잔재였고, 새 규칙은 자필·독주·설명 문턱까지 보는 PracticeRanking.isPracticeCandidate 다. 쓰는 곳이 없는데 남겨 두면
+    // 다음 사람이 "후보 자격" 이라는 이름 때문에 그것을 다시 집어 든다 — 이번에 고친 사고가 바로 그 종류였다.
 
     /**
      * IMSLP 파일 페이지 후보 자격 (02 §3-3-2) — 추천 후보 규칙에서 <b>파일 조건만 뺀 것</b>.

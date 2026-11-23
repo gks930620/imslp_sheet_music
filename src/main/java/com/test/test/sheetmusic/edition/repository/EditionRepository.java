@@ -5,7 +5,6 @@ import com.test.test.sheetmusic.edition.FileFetchStatus;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -52,15 +51,21 @@ public interface EditionRepository extends JpaRepository<EditionEntity, Long>, E
             @Param("statuses") Collection<FileFetchStatus> statuses);
 
     /**
-     * 추천 후보 1건 (01_ERD §3-3, 02 §4-7 {@code isCandidate}): 그 곡의 전체 악보·전곡·파일 있는 판본 중
-     * IMSLP 다운로드 수 최대(없으면 뒤로), 동률이면 id 최소. 판본 상세 응답을 만들 때마다 그 곡 판본을
-     * 전량 읽지 않기 위한 조회다(곡당 판본 70개 — 03 §16-1).
+     * 추천 후보가 될 수 있는 판본 (01_ERD §3-3, 02 §4-7 {@code isCandidate}): 그 곡의 전체 악보·전곡·<b>파일 있는</b> 판본.
+     * 판본 상세 응답을 만들 때마다 그 곡 판본을 전량 읽지 않기 위한 조회다(곡당 판본 70개 — 03 §16-1).
+     * 파일 있는 전곡·전체 판본은 실데이터에서 곡당 1~3개다.
+     *
+     * <p><b>2026-11-23</b> — 옛 조회는 {@code order by imslp_download_count desc} + {@code Pageable} 로 <b>SQL 이 1위를 골랐다.</b>
+     * 새 순위(02 §13-1)는 계층이 {@code publisher}·{@code imageType}·연도·라이선스의 함수라 SQL 로 표현할 수 없다.
+     * 그래서 <b>DB 는 문턱만 거르고 순위는 {@link com.test.test.sheetmusic.edition.EditionDtoAssembler#candidateOf}
+     * 한 곳에서</b> 매긴다 — 곡 상세와 판본 단건이 같은 함수를 쓰므로 두 화면이 다른 후보를 가리킬 수 없다.
+     * {@code join fetch e.work} 는 설명 문턱이 곡의 {@code collection_guide} 를 보기 때문이다(§13-12 규칙 3).
      */
-    @Query("select e from EditionEntity e where e.work.id = :workId and e.pdfFileId is not null"
+    @Query("select e from EditionEntity e join fetch e.work w where w.id = :workId and e.pdfFileId is not null"
             + " and e.kind = com.test.test.sheetmusic.edition.EditionKind.COMPLETE_SCORE"
             + " and e.scope = com.test.test.sheetmusic.edition.EditionScope.COMPLETE"
-            + " order by e.imslpDownloadCount desc nulls last, e.id asc")
-    List<EditionEntity> findCandidates(@Param("workId") Long workId, Pageable pageable);
+            + " order by e.id asc")
+    List<EditionEntity> findFileCandidates(@Param("workId") Long workId);
 
     /** 곡 목록(§4-6)의 판본 수 — 숫자 하나 때문에 판본 행을 전부 읽지 않는다(03 §16-1). */
     @Query("select e.work.id as workId, count(e) as editionCount from EditionEntity e"

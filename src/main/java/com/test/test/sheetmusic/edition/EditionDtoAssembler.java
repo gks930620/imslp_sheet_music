@@ -79,6 +79,7 @@ public class EditionDtoAssembler {
                 .downloadable(downloadable)
                 .largeFile(isLargeFile(fileSize))
                 .downloadUrl(downloadUrl(edition, downloadable))
+                .editionNature(PracticeRanking.tierOf(edition).nature())
                 .build();
     }
 
@@ -110,11 +111,14 @@ public class EditionDtoAssembler {
                 .downloadable(downloadable)
                 .largeFile(isLargeFile(fileSize))
                 .downloadUrl(downloadUrl(edition, downloadable))
+                .editionNature(PracticeRanking.tierOf(edition).nature())
                 .imslpFileId(edition.getImslpFileId())
                 .imslpOriginalFileName(edition.getImslpOriginalFileName())
                 .imslpDescription(edition.getImslpDescription())
                 .imslpLicenseCode(edition.getImslpLicenseCode())
                 .imslpDownloadCount(edition.getImslpDownloadCount())
+                .imslpImageType(edition.getImslpImageType())
+                .nonSolo(edition.isNonSolo())
                 .pdfFileId(edition.getPdfFileId())
                 .previewFileId(edition.getPreviewFileId())
                 .copyrightNote(edition.getCopyrightNote())
@@ -171,24 +175,37 @@ public class EditionDtoAssembler {
     }
 
     /**
-     * 추천 후보 (01_ERD §3-3): 전체 악보·전곡·파일 있음 중 IMSLP 다운로드 수 최대(동률이면 id 최소).
+     * 추천 후보 = 관리자 화면의 "후보" 배지 (01_ERD §3-3, 02 §13-4 · §4-7 {@code candidateEditionId}).
      * 추천 판본이 이미 있으면 후보를 표시하지 않는다.
+     *
+     * <p><b>2026-11-23 개정</b> — 옛 규칙 "IMSLP 다운로드 수 최대" 를 폐기하고 {@link #imslpCandidateOf} 와
+     * <b>같은 순위</b>({@link PracticeRanking#order()})를 쓴다. 문턱만 하나 더 걸린다(파일 있음).
+     * 세 자리가 같은 비교자·같은 성질 문턱을 공유하고 문턱 하나씩만 다르다:
+     *
+     * <table>
+     *   <tr><th>자리</th><th>추가 문턱</th></tr>
+     *   <tr><td>{@link #imslpCandidateOf} (공개 §3-3-2)</td><td>없음 — 준비 중 곡에는 파일이 없다</td></tr>
+     *   <tr><td>이 메서드 (관리자 배지 §4-7)</td><td>파일 있음 — "지금 추천으로 세울 수 있는 것"</td></tr>
+     *   <tr><td>추천 자동 지정 ({@code CopyrightAutoJudgeService} §13-2)</td><td>파일 있음 + {@code FREE}</td></tr>
+     * </table>
+     *
+     * <p>그래서 배지와 자동 지정이 갈라지는 경우는 <b>순위 1위가 아직 판정되지 않았을 때 하나뿐</b>이고, 그건 배지의
+     * 목적이다(판정 전에도 "이걸 판정해서 세우면 된다"를 가리킨다 — 01_ERD §3-3). 옛 규칙은 <b>순위 자체</b>가 달라서
+     * 월광에서 배지는 #32718(77,476회), 자동 지정은 #926972(2024년 CC BY-SA 조판)을 가리켰다 —
+     * 근거를 보여 주는 화면이 근거를 흐렸다. 계약: {@code RecommendCandidateBadgeIntegrationTest}.
+     *
+     * @param editions 그 곡의 판본들 — 파일 없는 것이 섞여 있어도 된다(여기서 거른다)
      */
     public static Long candidateOf(List<EditionEntity> editions, Long recommendedEditionId) {
         if (recommendedEditionId != null) {
             return null;
         }
-        EditionEntity best = null;
-        for (EditionEntity edition : editions) {
-            if (!edition.isCandidateEligible()) {
-                continue;
-            }
-            if (best == null || downloads(edition) > downloads(best)
-                    || (downloads(edition) == downloads(best) && edition.getId() < best.getId())) {
-                best = edition;
-            }
-        }
-        return best == null ? null : best.getId();
+        return editions.stream()
+                .filter(EditionEntity::hasFile)
+                .filter(PracticeRanking::isPracticeCandidate)
+                .min(PracticeRanking.order())
+                .map(EditionEntity::getId)
+                .orElse(null);
     }
 
     /**
@@ -202,17 +219,11 @@ public class EditionDtoAssembler {
      * @param editions 추천을 뺀 판본들 — 정렬은 이 메서드가 하지 않고 {@link #BY_IMSLP_DOWNLOADS} 로 이미 정렬된 순서를 쓴다
      */
     public static EditionEntity imslpCandidateOf(List<EditionEntity> editions) {
-        EditionEntity best = null;
-        for (EditionEntity edition : editions) {
-            if (!edition.isImslpCandidateEligible()) {
-                continue;
-            }
-            if (best == null || downloads(edition) > downloads(best)
-                    || (downloads(edition) == downloads(best) && edition.getId() < best.getId())) {
-                best = edition;
-            }
-        }
-        return best;
+        // 연습용 기준 1위 (02 §13-4) — 자필·독주 불가·표지류는 후보가 아니고, 다운로드 수는 같은 계층 안 동점 처리로만 쓴다.
+        return editions.stream()
+                .filter(PracticeRanking::isPracticeCandidate)
+                .min(PracticeRanking.order())
+                .orElse(null);
     }
 
     /**
@@ -227,6 +238,7 @@ public class EditionDtoAssembler {
         return sorted;
     }
 
+    /** {@link #BY_IMSLP_DOWNLOADS} 의 NULLS LAST 처리. 순위({@code PracticeRanking.order()})와는 다른 용도다 — 목록 정렬이다. */
     private static int downloads(EditionEntity edition) {
         return edition.getImslpDownloadCount() == null ? Integer.MIN_VALUE : edition.getImslpDownloadCount();
     }

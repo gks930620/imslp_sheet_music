@@ -13,6 +13,9 @@ public interface WorkRecommendationLogRepository extends JpaRepository<WorkRecom
 
     List<WorkRecommendationLogEntity> findByWorkIdOrderByDecidedAtDescIdDesc(Long workId, Pageable pageable);
 
+    /** 재선정 실행 한 번의 줄 전부 (02 §13-9) — 되돌리기의 대상 집합. */
+    List<WorkRecommendationLogEntity> findByBatchIdOrderByIdAsc(String batchId);
+
     long countByWorkId(Long workId);
 
     /**

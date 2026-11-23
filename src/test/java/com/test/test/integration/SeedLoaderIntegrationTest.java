@@ -20,7 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 시드 적재 — docs/설계/01_ERD.md §6, 03_기술결정.md §8.
+ * 시드 적재 — docs/작업자_문서/설계/01_ERD.md §6, 03_기술결정.md §8.
  * {@code src/main/resources/seed/composers.csv, works.csv} 를 {@code SeedLoader}(ApplicationRunner, 빈 이름 seedLoader)
  * 가 기동 시 적재한다. <b>CSV 행 수와 1:1</b>이어야 하며, 멱등(재실행해도 행이 늘지 않음)이어야 한다.
  *

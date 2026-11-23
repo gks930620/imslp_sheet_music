@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 다운로드 파일명 규칙 — docs/설계/02_API_명세서.md §3-4 (기획 01 §9 8-9, §12-1 확정).
+ * 다운로드 파일명 규칙 — docs/작업자_문서/설계/02_API_명세서.md §3-4 (기획 01 §9 8-9, §12-1 확정).
  * {작곡가 한글 또는 원어} - {한국어 제목 또는 원어 제목}{ (대표 작품번호)}{ 편곡}{ N악장}.pdf
  *
  * <p>괄호 생략 조건 ③(작품번호가 여러 개)은 값 하나로 알 수 없어 호출자가 판정한다 —

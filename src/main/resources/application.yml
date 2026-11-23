@@ -18,7 +18,7 @@ spring:
   # 개발(dev)은 파일 H2(MySQL 호환) 사용 → 로컬에 MariaDB 없어도 실행되고, 재시작해도 수집 데이터가 남는다.
   # 컨벤션 §5-2("로컬 H2 는 매 기동 초기화")의 명시적 예외 — 사유는 03_기술결정 §17.
   # IMSLP 에서 예절을 지켜 가며 수 시간 걸려 받아온 데이터를 재시작마다 버리면 같은 부담을 반복해서 준다.
-  # 초기화하려면 서버를 끄고 프로젝트 루트의 data/ 와 uploads/ 를 지운다 (§17-4).
+  # 초기화하려면 서버를 끄고 프로젝트 루트의 data/h2/ 와 data/uploads/ 를 지운다 (§17-4).
   # 휘발로 쓰고 싶으면 SPRING_DATASOURCE_URL=jdbc:h2:mem:devdb;MODE=MySQL 로 띄운다.
   # AUTO_SERVER 는 쓰지 않는다 (2026-09-07 결정) — H2 2.x 는 AUTO_SERVER=TRUE 와 DB_CLOSE_ON_EXIT=FALSE 의
   # 공존을 금지해서(Feature not supported [50100-224]) 둘 중 하나를 버려야 하고, DB_CLOSE_ON_EXIT=FALSE 를 남겼다.
@@ -28,7 +28,12 @@ spring:
   #  (3) AUTO_SERVER 는 남아 있는 옛 JVM 이 조용히 옛 DB 를 계속 서빙하는 사고를 만든다(실제로 겪었다).
   # 이 URL 로 커넥션이 열리는지는 LocalFileDbConfigTest 가 지킨다 (통합테스트는 전부 인메모리라 여길 밟지 않는다).
   datasource:
-    url: jdbc:h2:file:${LOCAL_DB_PATH:./data/devdb};MODE=MySQL;DB_CLOSE_ON_EXIT=FALSE
+    # 로컬 기본은 인메모리 + data-local.sql (2026-11-23). 스키마는 ddl-auto 가 매 기동 새로 만들므로
+    # "컬럼을 늘리려면 손으로 마이그레이션" 문제가 사라진다 — 11/23 에 그 작업으로 반나절을 썼다.
+    # ⚠️ 수집(IMSLP 크롤링)을 할 때는 결과가 재시작에 남아야 하므로 파일 DB 로 바꿔 띄운다:
+    #   LOCAL_DB_URL="jdbc:h2:file:./data/h2/devdb;MODE=MySQL;DB_CLOSE_ON_EXIT=FALSE"
+    # 수집이 끝나면 덤프를 다시 떠서 data-local.sql 을 갱신한다 (docs/작업자_문서/런북_로컬데이터_덤프.md).
+    url: ${LOCAL_DB_URL:jdbc:h2:mem:devdb;MODE=MySQL;DB_CLOSE_DELAY=-1}
     driver-class-name: org.h2.Driver
     username: sa
     password:
@@ -45,8 +50,8 @@ spring:
     defer-datasource-initialization: true # data-users.sql 실행 시점 조정 (DDL 후 실행)
     properties:
       hibernate:
-        show_sql: true
-        format_sql: true
+        show_sql: false   # SQL 로그는 기본 끔 — 필요할 때만 `sql` 프로파일로 켠다 (application-sql.yml, 런북 참고)
+        format_sql: false
         default_batch_fetch_size: 100
         jdbc:
           time_zone: UTC   # 새 엔티티 Instant 를 H2/MySQL 모두 UTC 로 저장 (01_ERD §1)
@@ -59,13 +64,10 @@ spring:
       mode: always
       encoding: UTF-8   # 시드 .sql 을 UTF-8 로 읽는다 (컨벤션 §5-2)
       data-locations:
-        - classpath:data-users.sql
-        - classpath:data-user-roles.sql
-        - classpath:data-files.sql
-        - classpath:data-community.sql
-        - classpath:data-comment.sql
-        - classpath:data-rooms.sql
-        - classpath:data-h2-reset-identity.sql
+        # 로컬 전체 데이터 한 파일 (2026-11-23) — 곡·판본·수집 기록까지 담은 자동 생성 덤프.
+        # 옛 data-users/community/… 는 이 안에 포함돼 있어 따로 적재하지 않는다(두 번 넣으면 PK 충돌).
+        # ⚠️ 테스트는 src/test/resources/application.yml 의 자체 목록(작은 보일러플레이트 시드)을 쓴다 — 건드리지 않았다.
+        - classpath:data-local.sql
 
   devtools:
     livereload:
@@ -106,10 +108,8 @@ spring:
             token-uri: https://kauth.kakao.com/oauth/token  # 액세스 토큰 요청 URL (인증서버)
             user-info-uri: https://kapi.kakao.com/v2/user/me  # 사용자 정보 요청 URL (리소스서버)
             user-name-attribute: id  # OAuth2User에서 사용할 식별 값. 왠만하면 oauth에서 제공하는대로사용하자. 카카오는 id, 구글은 sub
-logging:
-  level:
-    org.hibernate.SQL: debug
-    org.hibernate.type: trace
+# SQL/바인드 파라미터 로그는 기본 꺼져 있다 (수집 한 번에 하루치 228MB 실측). 켜려면 application-sql.yml — `--spring.profiles.active=sql` 또는 SPRING_PROFILES_ACTIVE=sql.
+# (logback-spring.xml 의 비-prod 로거 레벨도 같은 이유로 SQL 항목을 뺐다.)
 
 jwt:
   secret : ${JWT_SECRET_KEY}
@@ -182,5 +182,5 @@ springdoc:
 # 파일 업로드 경로 (로컬 폴백 저장소 — 버킷 미설정 시 사용)
 # ⚠️ 키(file.upload-dir)는 그대로 유지 — 테스트가 이 키로 ./build/test-uploads 를 주입한다.
 file:
-  upload-dir: ${FILE_UPLOAD_DIR:./uploads}    # 프로젝트 루트/uploads
+  upload-dir: ${FILE_UPLOAD_DIR:./data/uploads}    # 프로젝트 루트/data/uploads (운영 경로는 application-prod.yml)
 

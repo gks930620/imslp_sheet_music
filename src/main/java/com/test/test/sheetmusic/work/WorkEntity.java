@@ -95,7 +95,13 @@ public class WorkEntity {
     @Column(name = "composition_year", length = 20)
     private String compositionYear;
 
-    @Column(name = "musical_key", length = 50)
+    /**
+     * 조성 (01_ERD §3-3). <b>2026-09-23 — 50 → 300 확장(§9-6)</b>: IMSLP {@code Key} 필드가 항상 "C major" 같은
+     * 짧은 표기가 아니라 라흐마니노프 Op.23 처럼 문장형("Uses all major and minor keys …")일 때가 있고,
+     * 옛 50자 컬럼은 그 값 하나로 곡 전체의 수집 트랜잭션을 롤백시켰다(실데이터 사고). 수집 쪽 안전장치는
+     * {@code ImslpWorkPageParser.MUSICAL_KEY_MAX_LENGTH} — 두 값은 반드시 같아야 한다.
+     */
+    @Column(name = "musical_key", length = 300)
     private String musicalKey;
 
     @Column(name = "movements", length = 500)
@@ -193,10 +199,15 @@ public class WorkEntity {
         this.titleOriginalNormalized = SearchNormalizer.normalize(this.titleOriginal);
     }
 
+    /**
+     * 전체 교체 저장 (02 §4-8). {@code section} 도 전체 교체 대상이다(§4-8-1, 2026-09-23) — 생략하면
+     * 호출부(서비스)가 이미 {@link Section#PIANO} 로 파싱해 넘긴다({@link Section#from} 의 규칙).
+     */
     public void update(ComposerEntity composer, String titleKo, String titleOriginal, Level level,
                        String compositionYear, String musicalKey, String movements, String movementPageGuide,
-                       String collectionGuide, String imslpUrl, boolean hidden) {
+                       String collectionGuide, String imslpUrl, boolean hidden, Section section) {
         this.composer = composer;
+        this.section = section == null ? Section.PIANO : section;
         changeTitles(titleKo, titleOriginal);
         this.level = level;
         this.compositionYear = compositionYear;
@@ -215,14 +226,16 @@ public class WorkEntity {
     }
 
     /**
-     * 재수집이 숨김을 다시 계산한다 — <b>수집이 숨긴 것만 수집이 푼다</b> (02 §6-11 표).
+     * 재수집이 숨김을 다시 계산한다 — <b>수집이 숨긴 것만 수집이 푼다</b> (02 §6-11 표, §6-11 2026-09-23 일반화 문단).
      *
      * <p>판정 규칙이 개정돼도 이미 저장된 {@code hidden} 은 그대로라, 재수집이 한 방향으로만 이것을 정리한다.
-     * 관리자가 직접 숨긴 곡({@code hiddenReason == null})과 이미 보이는 곡은 건드리지 않는다 —
-     * 수집이 관리자 판단을 뒤집으면 손댈수록 되돌아가는 화면이 된다.
+     * "수집이 숨긴 것"의 판정 조건은 {@code hiddenReason != null} 이다 — 관리자 숨김은 항상 {@code null} 로 저장되므로
+     * ({@link #changeHidden}), null 이 아닌 값은 예외 없이 수집이 붙인 사유다(NOT_PIANO_SOLO 든 NOT_VIOLIN_ENSEMBLE 든
+     * 같은 규칙으로 풀린다). 이미 보이는 곡({@code hidden == false})은 건드리지 않는다 — 수집이 관리자 판단을
+     * 뒤집으면 손댈수록 되돌아가는 화면이 된다. "이번 판정"은 그 재수집 작업의 {@code targetSection} 기준이다.
      */
-    public void reopenIfCrawlerHid(boolean keyboardSolo) {
-        if (keyboardSolo && this.hidden && this.hiddenReason == HiddenReason.NOT_PIANO_SOLO) {
+    public void reopenIfCrawlerHid(boolean matchesTargetSection) {
+        if (matchesTargetSection && this.hidden && this.hiddenReason != null) {
             this.hidden = false;
             this.hiddenReason = null;
         }
@@ -257,10 +270,25 @@ public class WorkEntity {
         }
     }
 
+    /**
+     * 시드 1회 백필 (01_ERD §6, 2026-09-23) — <b>비어 있을 때만</b> 채운다.
+     * {@code title_ko} 가 NULL 인 "고아 곡"(재수집이 기존 곡을 못 찾아 새로 만든 곡) 을 채우는 백필의 일부이며,
+     * 관리자가 쓴 문구는 덮지 않는다.
+     */
     public void fillTitleKoIfBlank(String titleKo) {
         if (isBlank(this.titleKo) && !isBlank(titleKo)) {
             this.titleKo = titleKo.trim();
             this.titleKoNormalized = SearchNormalizer.normalize(this.titleKo);
+        }
+    }
+
+    /**
+     * 시드 1회 백필 (01_ERD §6, 2026-09-23) — <b>비어 있을 때만</b> 채운다.
+     * {@link #fillTitleKoIfBlank} 와 같은 백필의 일부이며, 관리자가 이미 지정한 난이도는 덮지 않는다.
+     */
+    public void fillLevelIfBlank(Level level) {
+        if (this.level == null && level != null) {
+            this.level = level;
         }
     }
 

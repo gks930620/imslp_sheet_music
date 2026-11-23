@@ -1,26 +1,33 @@
 # 쉬운악보 (가칭) — IMSLP 한국어 악보 검색·다운로드 서비스
 
-> 보일러플레이트(`spring_csr_boiler_react`)에서 출발한 프로젝트. 보일러플레이트 점검 기록: `docs/점검/보일러플레이트_점검_2026-09-05.md`
+> 보일러플레이트(`spring_csr_boiler_react`)에서 출발한 프로젝트. 보일러플레이트 점검 기록: `docs/작업자_문서/점검/보일러플레이트_점검_2026-09-05.md`
 Flutter 앱 + Spring Boot 백엔드 + React 웹으로 이루어진 풀스택 프로젝트입니다.
 **실제 회사 조직처럼** 역할을 나눈 에이전트 팀이 기획 → 설계 → 구현 → 검증 → 배포 파이프라인으로 일합니다.
 
 ## 제품 개요
 
-- **무엇을 만드나**: IMSLP(퍼블릭 도메인 악보 아카이브)의 악보를 **한국어 제목·별칭으로 검색해 추천 판본 1개를 바로 PDF로 받는** 서비스. 1차 범위는 **피아노 독주곡**. 상세: `docs/기획/00_제품비전_IMSLP문제정의_핵심컨셉.md`
+- **무엇을 만드나**: IMSLP(퍼블릭 도메인 악보 아카이브)의 악보를 **한국어 제목·별칭으로 검색해 추천 판본 1개를 바로 PDF로 받는** 서비스. 1차 범위는 **피아노 독주곡**. 상세: `docs/사용자_문서/기획/00_제품비전_IMSLP문제정의_핵심컨셉.md`
 - **사용자는 누구인가**: 피아노를 배우는 한국인(취미·입시·레슨생). IMSLP 의 원어 제목·수십 개 판본·대기 페이지가 불편한 사람.
 
 ## 스택 / 저장소 구조
 
 | 영역 | 스택 | 경로 | 테스트 명령 |
 |---|---|---|---|
-| 백엔드 | Spring Boot (Gradle) | 저장소 루트 (`src/`, `build.gradle`) | `./gradlew test` |
-| 웹 | **React (JavaScript / JSX)** — TypeScript 아님 | `frontend/` (빌드 시 `src/main/resources/static/`로 복사돼 Spring이 SPA 서빙) | `npm run build` (⚠️ 테스트 프레임워크 미도입 — `npm test` 없음) |
+| 백엔드 | Spring Boot (Gradle) | 저장소 루트 (`src/`, `build.gradle`) | `./gradlew test -x frontendInstall -x frontendBuild -x copyFrontendBuild` |
+| 웹 | **React (JavaScript / JSX)** — TypeScript 아님 | `frontend/` (빌드 시 `src/main/resources/static/`로 복사돼 Spring이 SPA 서빙) | `npm test` (vitest, 982건) |
 | 앱 | Flutter (Dart) — **아직 미도입** (저장소에 앱 코드 없음) | (해당 없음) | `flutter analyze` + `flutter test` |
 | 배포 | Railway | 절차: `.claude/skills/railway-deploy/SKILL.md` | — |
 
+> 🚨 **로컬 서버(8104 `bootRun`·5104 `npm run dev`)가 떠 있는 동안 빌드를 돌리면 서버가 깨진다.** 같은 뿌리로 세 번 터졌다:
+> ① `./gradlew build`·`bootJar` 가 실행 중 JVM 의 jar 를 덮어쓴다 ② `npm ci`·`install`·`run build` 가
+> `node_modules` 잠금으로 `vite` 를 반파시킨다 ③ gradle 이 QueryDSL Q클래스를 재생성하는 사이
+> **spring-boot-devtools 가 재시작을 걸어** `NoClassDefFoundError: QEditionEntity` 로 기동 실패한다.
+> → 서버가 떠 있으면 위 표의 두 테스트 명령만 쓴다. **gradle 을 쓰는 에이전트는 한 번에 하나만** 돌리고,
+> 서버를 쓰는 작업(수집·파일 받기)과는 순서를 나눈다.
+
 > ⚠️ **렌더링 방식: React CSR(SPA) 전용.** 화면은 `frontend/`에서 **React로만** 만든다.
 > **서버사이드 렌더링(Thymeleaf/JSP)은 쓰지 않는다** — 백엔드는 JSON REST API만 제공하고, 모든 화면 라우팅은 SPA가 `forward:/index.html`로 받는다.
-> 이 저장소는 과거 Thymeleaf → React로 **전환 완료**된 것이라, `설계/` 문서의 Thymeleaf 언급은 **과거 이력**이고 `templates/`에 옛 `.html`이 보이면 **잔재(삭제 대상)** 다. 새 화면 요구가 와도 Thymeleaf/JSP 뷰를 만들지 말 것.
+> 이 저장소는 과거 Thymeleaf → React로 **전환 완료**된 것이라, `docs/작업자_문서/보일러플레이트_이력/` 문서의 Thymeleaf 언급은 **과거 이력**이고 `templates/`에 옛 `.html`이 보이면 **잔재(삭제 대상)** 다. 새 화면 요구가 와도 Thymeleaf/JSP 뷰를 만들지 말 것.
 > **SEO가 중요한 요구가 와도 Thymeleaf/JSP로 돌아가지 않는다** — React 기반 SSR/SSG(예: **Next.js**)를 먼저 고려한다. 기본값은 항상 **CSR React**다.
 
 ## 팀 구조 (회사 조직)
@@ -63,10 +70,20 @@ product-planner(사용자 흐름·인수 조건) → designer(화면 정의서)
 
 ## 문서 위치
 
-- 기획서: `docs/기획/` (product-planner 담당). `00_*` 은 제품 비전·문제 정의·결정·리스크(메인 세션 작성)
-- 화면 정의서: `docs/화면정의/` (designer 담당)
+- **문서는 두 폴더로 나뉜다** — `docs/사용자_문서/`(저장소 주인이 읽는 기획 문서) · `docs/작업자_문서/`(에이전트 작업 기준: 설계·화면정의·점검). 각 폴더의 `README.md` 부터 읽는다. 폴더명에 괄호를 쓰지 않는다(`작업자(AI)` 금지 — 링크·셸 경로가 깨진다).
+- 기획서: `docs/사용자_문서/기획/` (product-planner 담당). `00_*` 은 제품 비전·문제 정의·결정·리스크(메인 세션 작성)
+- 화면 정의서: `docs/작업자_문서/화면정의/` (designer 담당)
 - 디자인 토큰: 웹 `frontend/src/styles/tokens.css` (앱 미도입)
-- API 명세서·ERD: `docs/설계/` (senior-dev 담당, 세 스택과 qa가 공유하는 단일 기준). 점검 기록: `docs/점검/`. 루트의 `설계/` 폴더는 **보일러플레이트 시절 문서(과거 이력)** 라 새 문서는 쓰지 않는다.
+- API 명세서·ERD: `docs/작업자_문서/설계/` (senior-dev 담당, 세 스택과 qa가 공유하는 단일 기준). 점검 기록: `docs/작업자_문서/점검/`. 보일러플레이트 시절 문서는 `docs/작업자_문서/보일러플레이트_이력/`(과거 이력)에 있고 새 문서는 쓰지 않는다.
+- 로컬 비-소스 파일(DB·업로드·로그)은 `data/` 한 곳으로 모은다 — 이동 절차: `docs/작업자_문서/런북_data폴더_통합.md`
+- **로컬 DB 는 인메모리 H2 + `src/main/resources/data-local.sql`** (2026-11-23). 스키마는 `ddl-auto` 가 매 기동
+  엔티티대로 새로 만든다 — 손으로 하는 컬럼 마이그레이션이 없다. ⚠️ **재시작하면 `data-local.sql` 이 유일한 진실**이라
+  수집으로 모은 데이터는 덤프를 다시 떠야 남는다. 수집할 때만 파일 DB 로 띄우고(`LOCAL_DB_URL`), 끝나면 덤프를 갱신한다:
+  `docs/작업자_문서/런북_로컬데이터_덤프.md` · 도구는 `tools/`
+- ⚠️ **`data-local.sql` 과 `data/uploads/` 는 한 쌍이다.** PDF 768MB 는 git 에 없으므로(남의 저작물),
+  그 폴더가 없으면 곡은 "받을 수 있음" 으로 보이는데 다운로드가 404 가 된다.
+- 테스트는 `src/test/resources/application.yml` 의 **자체 시드 목록**을 쓴다(`data-local.sql` 을 읽지 않는다) —
+  "곡 0개에서 시작" 전제를 지키기 위해서다.
 
 ## 이 프로젝트의 규칙
 

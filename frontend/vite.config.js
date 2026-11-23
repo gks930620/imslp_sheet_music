@@ -22,12 +22,18 @@ export default defineConfig({
       },
     },
   },
-  // Vitest (docs/설계/03_기술결정.md §6)
+  // Vitest (docs/작업자_문서/설계/03_기술결정.md §6)
   test: {
     environment: "jsdom",
     globals: true,
     setupFiles: "./src/test/setup.js",
     css: false,
     include: ["src/**/*.test.{js,jsx}"],
+    // vitest 기본 5초는 이 저장소의 화면 테스트에 너무 짧다 (2026-11-23).
+    // userEvent 는 키 입력 사이에 실제 지연을 넣어, 긴 폼을 채우는 테스트가 5초를 턱걸이로 넘긴다
+    // — ComposerFormPage 가 기계 부하에 따라 통과/실패를 번갈았다(단독 실행에서도 3회 중 2회 실패).
+    // 단언은 그대로다. waitFor 는 각자의 타임아웃을 쓰므로 "느려도 통과" 가 되는 게 아니라
+    // "느린 기계에서도 끝까지 돌아간다" 가 된다.
+    testTimeout: 20000,
   },
 });

@@ -6,6 +6,8 @@ import com.test.test.sheetmusic.edition.EditionScope;
 import com.test.test.sheetmusic.edition.LicenseCode;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Year;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -17,7 +19,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
-
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
@@ -37,11 +39,38 @@ public class ImslpWorkPageParser {
     private static final Pattern MOVEMENT_IN_PARENS = Pattern.compile("\\(No\\.(\\d+)\\)");
     private static final Pattern MOVEMENT_PREFIX = Pattern.compile("^(\\d+)\\s*\\.");
     private static final Pattern LIFE_YEARS = Pattern.compile("\\s*\\(\\s*\\d{0,4}\\s*[\\-\\u2013\\u2014]\\s*\\d{0,4}\\s*\\)");
-    private static final Pattern YEAR = Pattern.compile("(1[0-9]{3}|20[0-9]{2})");
     private static final Pattern PLATE = Pattern.compile("Plate\\s+(.+?)\\.\\s*$");
     private static final Pattern SCANNED_BY = Pattern.compile("(?:scanned|typeset)\\s+by\\s+(.+)$",
             Pattern.CASE_INSENSITIVE);
+    private static final Pattern BR_TAG = Pattern.compile("(?i)<br\\s*/?>");
+    /**
+     * "전곡의 다른 판(版)" 섹션 제목 판정 (2026-09-23 추가, 실데이터 사고 — 01_ERD §9-7).
+     * IMSLP 는 전곡 악보를 <b>판(version)별 탭</b>으로 묶는 관례가 있다("Revised Version", "2nd version, S.172",
+     * "Later version (B.49)") — 이건 악장 구분이 아니라 같은 곡의 다른 판이라 {@link EditionScope#COMPLETE} 여야 한다.
+     * "1st Book (1722)"·"Aria"·"Selections" 처럼 진짜 부분(발췌·권 분책)인 제목에는 "version"이 없다(전수 조사,
+     * 01_ERD §9-7 표) — 그래서 이 키워드 하나로 111곡 실데이터의 두 그룹이 정확히 갈린다.
+     */
+    private static final Pattern VERSION_LABEL = Pattern.compile("(?i)\\bversions?\\b");
     private static final int MOVEMENTS_MAX_LENGTH = 500;
+
+    /**
+     * 이 아래 5개는 2026-09-23 추가 — 실데이터 사고(01_ERD §9-6, Rachmaninoff Op.23 {@code Key} 필드가
+     * 문장형이라 옛 {@code VARCHAR(50)} 을 넘겨 곡 전체가 롤백된 건) 이후 IMSLP 원문이 컬럼 길이를 넘는
+     * 모든 문자열 필드에 붙인 안전장치다. <b>자르는 자리는 여기(파서) 하나뿐이다</b> — 엔티티·서비스에는
+     * 두지 않는다(규칙이 두 곳에 살면 결국 어긋난다). 값은 각 엔티티의 {@code @Column(length=...)} 과 정확히 같다.
+     */
+    private static final int TITLE_MAX_LENGTH = 300;
+    private static final int MUSICAL_KEY_MAX_LENGTH = 300;
+    private static final int COMPOSER_NAME_MAX_LENGTH = 200;
+    private static final int ALIAS_MAX_LENGTH = 200;
+    private static final int CATALOG_NUMBER_MAX_LENGTH = 100;
+    private static final int SECTION_LABEL_MAX_LENGTH = 200;
+
+    private final ZoneId timezone;
+
+    public ImslpWorkPageParser(@Value("${app.timezone}") String timezone) {
+        this.timezone = ZoneId.of(timezone);
+    }
 
     public ParsedWorkPage parse(ImslpWorkPage page) {
         Document document = Jsoup.parse(page.getHtml(), ImslpUrlNormalizer.WIKI_PREFIX);
@@ -70,7 +99,9 @@ public class ImslpWorkPageParser {
         if (suffix > 0) {
             title = title.substring(0, suffix);
         }
-        return stripComposerSuffix(title.trim());
+        String stripped = stripComposerSuffix(title.trim());
+        // work.title_original 은 NOT NULL 이라 truncate()(빈 문자열→null)를 쓰지 않고 길이만 자른다.
+        return stripped.length() <= TITLE_MAX_LENGTH ? stripped : stripped.substring(0, TITLE_MAX_LENGTH);
     }
 
     private String stripComposerSuffix(String title) {
@@ -100,16 +131,18 @@ public class ImslpWorkPageParser {
             String label = label(th);
             String value = clean(td.text());
             if (label.equals("Composer")) {
-                parsed.setComposerNameOriginal(value);
+                // nameOriginal 은 저장용으로 자르되, URL 은 원문(value) 그대로 써야 카테고리 링크가 안 깨진다.
+                parsed.setComposerNameOriginal(truncate(value, COMPOSER_NAME_MAX_LENGTH));
                 parsed.setComposerImslpUrl(ImslpUrlNormalizer.composerCategoryUrl(value));
             } else if (label.startsWith("Alternative Title")) {
-                aliases.addAll(splitSemicolon(value));
+                aliases.addAll(truncateAll(splitSemicolon(value), ALIAS_MAX_LENGTH));
             } else if (label.startsWith("Name Translations") || label.startsWith("Name Aliases")) {
-                aliases.addAll(koreanValues(td));
+                aliases.addAll(truncateAll(koreanValues(td), ALIAS_MAX_LENGTH));
             } else if (label.startsWith("Opus/Catalogue Number")) {
-                parsed.getCatalogNumbers().addAll(splitSemicolon(value));
+                parsed.getCatalogNumbers().addAll(truncateAll(splitSemicolon(value), CATALOG_NUMBER_MAX_LENGTH));
             } else if (label.equals("Key")) {
-                parsed.setMusicalKey(value);
+                // 01_ERD §9-6 — Rachmaninoff Op.23 처럼 조성이 문장형이면 옛 VARCHAR(50)을 넘겨 곡 전체가 롤백됐다.
+                parsed.setMusicalKey(truncate(value, MUSICAL_KEY_MAX_LENGTH));
             } else if (label.startsWith("Mov")) {
                 parsed.setMovements(truncate(value, MOVEMENTS_MAX_LENGTH));
             } else if (label.startsWith("Year/Date of Comp")) {
@@ -157,7 +190,7 @@ public class ImslpWorkPageParser {
             String sectionLabel = null;
             for (Element child : tab.children()) {
                 if (child.normalName().equals("h4")) {
-                    sectionLabel = clean(child.text());
+                    sectionLabel = truncate(clean(child.text()), SECTION_LABEL_MAX_LENGTH);
                 } else if (child.hasClass("we")) {
                     editions.addAll(parseBlock(child, kind, sectionLabel));
                 }
@@ -187,7 +220,8 @@ public class ImslpWorkPageParser {
             return editions;
         }
         EditionInfo info = parseEditionInfo(block);
-        boolean complete = sectionLabel == null || sectionLabel.equalsIgnoreCase("Complete");
+        boolean complete = sectionLabel == null || sectionLabel.equalsIgnoreCase("Complete")
+                || VERSION_LABEL.matcher(sectionLabel).find();
 
         for (Element fileBlock : block.children()) {
             if (!fileBlock.id().startsWith("IMSLP")) {
@@ -280,7 +314,7 @@ public class ImslpWorkPageParser {
         if (info == null) {
             return null;
         }
-        String firstLine = info.html().split("(?i)<br\\s*/?>")[0];
+        String firstLine = BR_TAG.split(info.html())[0];
         String text = clean(Jsoup.parse(firstLine).text());
         Matcher matcher = SCANNED_BY.matcher(text);
         return matcher.find() ? clean(matcher.group(1)) : null;
@@ -312,16 +346,14 @@ public class ImslpWorkPageParser {
             }
             String label = clean(th.text());
             if (label.startsWith("Editor")) {
-                info.editor = truncate(stripLifeYears(clean(td.text())), 200);
+                info.editor = truncate(stripLifeYears(joinLines(td)), 200);
             } else if (label.startsWith("Arranger")) {
-                info.arranger = truncate(stripLifeYears(clean(td.text())), 200);
+                info.arranger = truncate(stripLifeYears(joinLines(td)), 200);
             } else if (label.startsWith("Pub") && !label.startsWith("Purchase")) {
                 String publisher = clean(td.text());
                 info.publisher = truncate(publisher, 300);
-                Matcher year = YEAR.matcher(publisher);
-                if (year.find()) {
-                    info.publishYear = Integer.valueOf(year.group(1));
-                }
+                // 01_ERD §9-9 — 자르지 않은 원문을 넘긴다(truncate 는 저장용).
+                info.publishYear = PublishYearExtractor.extract(publisher, Year.now(timezone).getValue());
                 Matcher plate = PLATE.matcher(publisher);
                 if (plate.find()) {
                     info.plateNumber = truncate(clean(plate.group(1)), 100);
@@ -363,6 +395,25 @@ public class ImslpWorkPageParser {
         return values;
     }
 
+    /**
+     * {@code <br>} 로 나뉜 여러 줄(공동 편집자·"First edition" 같은 판 표기 등)을 <b>{@code "; "} 로 이어</b> 하나의
+     * 문자열로 — 2026-09-23 추가, 실데이터 사고. {@code td.text()} 는 {@code <br>} 를 공백 하나로 뭉개 경계를
+     * 지워버린다("Louis Köhler (1820–1886)"+"Adolf Ruthardt (1849–1934)" 가 한 사람처럼 붙는 식). 기존 코드가
+     * 이미 목록형 필드(별칭·작품번호)에 쓰는 {@code splitSemicolon}/{@code ";"} 관례를 그대로 따른다 — 새 구분자를
+     * 만들지 않는다. 02_저작권_판정_지침 부록 B 의 "editor 완전 일치" 판정이 이 경계에 기대므로, 경계가 없으면
+     * 그 판정이 이름 뒤에 붙은 판 표기까지 한 값으로 잘못 읽는다.
+     */
+    private static String joinLines(Element td) {
+        List<String> lines = new ArrayList<>();
+        for (String rawLine : BR_TAG.split(td.html())) {
+            String text = clean(Jsoup.parse(rawLine).text());
+            if (!text.isEmpty()) {
+                lines.add(text);
+            }
+        }
+        return String.join("; ", lines);
+    }
+
     private static String stripLifeYears(String value) {
         return clean(LIFE_YEARS.matcher(value).replaceAll(""));
     }
@@ -379,5 +430,17 @@ public class ImslpWorkPageParser {
             return null;
         }
         return value.length() <= max ? value : value.substring(0, max);
+    }
+
+    /** 목록(별칭·작품번호) 항목마다 {@link #truncate}. {@code splitSemicolon}/{@code koreanValues} 는 이미 빈 값을 걸러 낸다. */
+    private static List<String> truncateAll(List<String> values, int max) {
+        List<String> result = new ArrayList<>(values.size());
+        for (String value : values) {
+            String truncated = truncate(value, max);
+            if (truncated != null) {
+                result.add(truncated);
+            }
+        }
+        return result;
     }
 }

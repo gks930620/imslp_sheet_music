@@ -10,7 +10,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 검색 정규화 규칙 — docs/설계/01_ERD.md §2 를 그대로 옮긴 것.
+ * 검색 정규화 규칙 — docs/작업자_문서/설계/01_ERD.md §2 를 그대로 옮긴 것.
  * 저장(정규화 컬럼)과 검색(단어별)이 같은 함수를 써야 하므로 이 표가 곧 계약이다.
  */
 class SearchNormalizerTest {

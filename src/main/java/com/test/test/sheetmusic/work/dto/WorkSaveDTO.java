@@ -43,7 +43,8 @@ public class WorkSaveDTO {
     @Size(max = 20, message = "20자를 넘을 수 없어요")
     private String compositionYear;
 
-    @Size(max = 50, message = "50자를 넘을 수 없어요")
+    /** 2026-09-23 — 50 → 300 확장(01_ERD §9-6). 엔티티 컬럼(`work.musical_key`)과 반드시 같은 값이어야 한다. */
+    @Size(max = 300, message = "300자를 넘을 수 없어요")
     private String musicalKey;
 
     @Size(max = 500, message = "500자를 넘을 수 없어요")
@@ -63,4 +64,10 @@ public class WorkSaveDTO {
     private String imslpUrl;
 
     private boolean hidden;
+
+    /**
+     * 악기 구분 (02 §4-8-1, 2026-09-23 신설) — 관리자가 구분을 정하는 유일한 경로. 생략·공백은 허용(PIANO 로 정규화,
+     * {@code Section.from} 이 파싱). PUT 은 전체 교체라 이 필드를 빼고 저장하면 PIANO 로 돌아간다(§4-8-1).
+     */
+    private String section;
 }

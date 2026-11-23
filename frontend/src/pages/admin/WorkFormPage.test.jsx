@@ -292,6 +292,8 @@ describe("WorkFormPage — 검증·저장", () => {
       collectionGuide: "이 악보에는 3개 악장이 들어 있어요 — 흔히 아는 느린 선율은 1악장이에요",
       imslpUrl: "https://imslp.org/wiki/Piano_Sonata_No.14,_Op.27_No.2_(Beethoven,_Ludwig_van)",
       hidden: false,
+      // 02 §4-8-1(2026-09-23 신설) — 상세 응답의 section 을 그대로 되돌려 보낸다
+      section: "PIANO",
     });
     await findText("저장했어요");
     expect(getLocation().pathname).toBe("/admin/works/21");
@@ -546,5 +548,75 @@ describe("WorkFormPage — 수록곡 안내(collectionGuide) 왕복", () => {
     await user.click(screen.getByRole("link", { name: "곡 관리" }));
     expect(screen.getByRole("dialog", { name: "저장하지 않은 변경이 있어요" })).toBeInTheDocument();
     expect(getLocation().pathname).toBe("/admin/works/21");
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 악기 구분(section) 왕복 — 02_API §4-7·§4-8-1(2026-09-23 신설, senior-dev), 기획 04 §9 8-7
+//
+// collectionGuide 와 같은 함정: PUT 은 전체 교체다. 폼이 상세 응답의 section 을 읽어 두지 않고
+// 저장 본문에 그대로 실어 보내지 않으면, 관리자가 바이올린 곡을 "제목만 고쳐 저장"해도 section 이
+// 조용히 PIANO 로 되돌아간다. 화면 요소는 기존 "난이도"·"사용자 화면 노출"과 같은 라디오 그룹으로
+// 짠다(이 폼에 select 는 하나도 없다 — 작은 enum 선택은 전부 라디오다, 기존 코드 관례).
+//
+// 오케스트라 라디오는 1단계에 두지 않는다(아래 "선택지" 테스트, 근거는 senior-dev 보고서 참고) —
+// 골라도 크롤러가 아직 그 구분을 못 채우고, 관리자가 곡을 수동으로 ORCHESTRA 로 표시해 둘 실익이
+// 1단계엔 없다. 백엔드는 이 값을 그대로 허용하므로(§4-8-1) 2단계에서 라디오만 추가하면 된다.
+// ─────────────────────────────────────────────────────────────────────────────
+describe("WorkFormPage — 악기 구분(section) 왕복", () => {
+  it("상세 응답의 section 이 '악기 구분' 라디오에 반영된다", async () => {
+    renderEdit(adminWorkDetail({ section: "VIOLIN" }));
+    await waitLoaded();
+    expect(screen.getByLabelText("바이올린")).toBeChecked();
+    expect(screen.getByLabelText("피아노")).not.toBeChecked();
+  });
+
+  it("다른 필드만 고쳐 저장해도 PUT 본문에 section 이 그대로 실려 나간다", async () => {
+    const user = userEvent.setup();
+    renderEdit(adminWorkDetail({ section: "VIOLIN" }));
+    await waitLoaded();
+    await user.clear(screen.getByLabelText("한국어 대표 제목"));
+    await user.type(screen.getByLabelText("한국어 대표 제목"), "월광");
+    await user.click(screen.getByRole("button", { name: "저장" }));
+    await waitFor(() => expect(detailCalls("PUT")).toHaveLength(1));
+    expect(detailCalls("PUT")[0].body.section).toBe("VIOLIN");
+  });
+
+  it("라디오에서 다른 구분을 고르면 그 값으로 저장된다", async () => {
+    const user = userEvent.setup();
+    renderEdit();
+    await waitLoaded();
+    expect(screen.getByLabelText("피아노")).toBeChecked();
+    await user.click(screen.getByLabelText("바이올린"));
+    await user.click(screen.getByRole("button", { name: "저장" }));
+    await waitFor(() => expect(detailCalls("PUT")).toHaveLength(1));
+    expect(detailCalls("PUT")[0].body.section).toBe("VIOLIN");
+  });
+
+  it("'숨김으로 바꾸기'(삭제 대신 저장)에서도 section 이 보존된다", async () => {
+    const user = userEvent.setup();
+    renderEdit(adminWorkDetail({ section: "VIOLIN", hasDownloadHistory: true }));
+    await waitLoaded();
+    await user.click(workDeleteButton());
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "숨김으로 바꾸기" }));
+    await waitFor(() => expect(detailCalls("PUT")).toHaveLength(1));
+    expect(detailCalls("PUT")[0].body.section).toBe("VIOLIN");
+  });
+
+  it("새 곡 등록 본문의 기본 section 은 PIANO 다", async () => {
+    const user = userEvent.setup();
+    renderNew();
+    await user.type(screen.getByLabelText("작곡가"), "베토");
+    await user.click(screen.getByRole("option", { name: "베토벤 (Beethoven, Ludwig van)" }));
+    await user.type(screen.getByLabelText("원어 제목"), "Piano Sonata No.14, Op.27 No.2");
+    await user.click(screen.getByRole("button", { name: "저장" }));
+    await waitFor(() => expect(findCalls(COLLECTION)).toHaveLength(1));
+    expect(findCall(COLLECTION).body.section).toBe("PIANO");
+  });
+
+  it("오케스트라 선택지는 아직 없다 — 1단계 범위 밖(선택해도 크롤러가 못 채운다)", async () => {
+    renderEdit();
+    await waitLoaded();
+    expect(screen.queryByLabelText("오케스트라")).not.toBeInTheDocument();
   });
 });

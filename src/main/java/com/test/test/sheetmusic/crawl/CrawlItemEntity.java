@@ -100,12 +100,13 @@ public class CrawlItemEntity {
         this.finishedAt = Instant.now();
     }
 
-    public void markHidden(Long workId, int editionCount) {
+    /** 숨김 메시지는 대상 구분마다 다르다(02 §6-4, 2026-09-23 — {@code targetSection} 별로 호출부가 정한다). */
+    public void markHidden(Long workId, int editionCount, String message) {
         this.status = CrawlItemStatus.HIDDEN;
         this.workId = workId;
         this.editionCount = editionCount;
         this.fileCount = 0;
-        this.message = "피아노 독주곡이 아닌 것 같아요";
+        this.message = message;
         this.finishedAt = Instant.now();
     }
 

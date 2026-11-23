@@ -67,6 +67,7 @@ public class CrawlJobDtoAssembler {
         builder.stopRequested(job.isStopRequested());
         builder.stoppedByRestart(job.isStoppedByRestart());
         builder.fetchFiles(job.isFetchFiles());
+        builder.targetSection(job.getTargetSection());
         builder.totalCount(job.getTotalCount());
         builder.processedCount(processed);
         builder.successCount(job.getSuccessCount());

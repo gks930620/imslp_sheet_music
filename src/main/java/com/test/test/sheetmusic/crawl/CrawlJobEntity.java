@@ -1,5 +1,6 @@
 package com.test.test.sheetmusic.crawl;
 
+import com.test.test.sheetmusic.work.Section;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -16,6 +17,7 @@ import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -47,6 +49,20 @@ public class CrawlJobEntity {
 
     @Column(name = "fetch_files", nullable = false)
     private boolean fetchFiles;
+
+    /**
+     * 이 작업이 찾는 대상 구분 (01_ERD §3-8·§9-4, 02 §6-2, 2026-09-23 신설). 신규 곡의 {@code work.section} 이
+     * 이 값으로 정해지고, 편성 판정({@code ParsedWorkPage.matchesSection})도 이 값을 기준으로 한다.
+     *
+     * <p>{@code @JdbcTypeCode(VARCHAR)} 는 네이티브 {@code enum(...)} DDL 을 막는다(01_ERD §9-1 사고).
+     * {@code @ColumnDefault("'PIANO'")} 는 실데이터 위에 NOT NULL 컬럼을 얹을 때 기존 행을 채우는 근거다(§9-4) —
+     * 생략하면 옛 동작(피아노 수집)과 완전히 같다.
+     */
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(name = "target_section", length = 30, nullable = false)
+    @ColumnDefault("'PIANO'")
+    private Section targetSection;
 
     @Column(name = "total_count", nullable = false)
     private int totalCount;
@@ -108,9 +124,11 @@ public class CrawlJobEntity {
     private Instant updatedAt;
 
     @Builder
-    private CrawlJobEntity(boolean fetchFiles, int totalCount, String createdBy, Long retryOfJobId) {
+    private CrawlJobEntity(boolean fetchFiles, Section targetSection, int totalCount, String createdBy,
+                           Long retryOfJobId) {
         this.status = CrawlJobStatus.RUNNING;
         this.fetchFiles = fetchFiles;
+        this.targetSection = targetSection == null ? Section.PIANO : targetSection;
         this.totalCount = totalCount;
         this.createdBy = createdBy;
         this.retryOfJobId = retryOfJobId;

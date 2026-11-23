@@ -42,7 +42,9 @@ public class SeedService {
         int composers = loadComposers();
         int works = loadWorks();
         int collectionGuides = backfillCollectionGuides();
-        log.info("시드 적재 완료 - 새 작곡가 {}명, 새 곡 {}곡, 수록곡 안내 {}건 채움", composers, works, collectionGuides);
+        int workMetadata = backfillWorkMetadata();
+        log.info("시드 적재 완료 - 새 작곡가 {}명, 새 곡 {}곡, 수록곡 안내 {}건 채움, 곡 메타데이터 {}건 채움",
+                composers, works, collectionGuides, workMetadata);
     }
 
     /**
@@ -70,6 +72,38 @@ public class SeedService {
                 filled++;
             }
             recordLoaded(SeedType.COLLECTION_GUIDE, canonicalUrl);
+        }
+        return filled;
+    }
+
+    /**
+     * {@code title_ko}·{@code level}·별칭(SEED) 1회 백필 (01_ERD §6, 2026-09-23 — title_ko null 5곡 결함).
+     *
+     * <p>시드 CSV 의 주소가 틀려 수집이 실패했다가 주소를 바로잡아 재수집하면, 수집기가 그 URL 의 곡을 못 찾아
+     * 새 곡을 원어 제목만으로 만든다. 다음 기동에서 {@link #loadWorks()} 는 "이미 있는 URL" 이라며 기록만 남기고
+     * 건너뛰어, CSV 의 한국어 제목·난이도·별칭이 영원히 반영되지 않는다.
+     *
+     * <p>기록은 <b>결과와 무관하게</b> 남긴다(곡이 없든, 값이 이미 있든, 채웠든) — {@link #backfillCollectionGuides()}
+     * 와 같은 이유다.
+     */
+    private int backfillWorkMetadata() {
+        Set<String> alreadyBackfilled = new HashSet<>(seedLoadRepository.findNaturalKeys(SeedType.WORK_METADATA));
+        int filled = 0;
+        for (Map<String, String> row : csvReader.read(WORKS_CSV)) {
+            String canonicalUrl = ImslpUrlNormalizer.canonicalize(value(row, "imslp_url"));
+            if (canonicalUrl == null || alreadyBackfilled.contains(canonicalUrl)) {
+                continue;
+            }
+            WorkEntity work = workRepository.findByImslpUrl(canonicalUrl).orElse(null);
+            if (work != null) {
+                if (work.getTitleKo() == null || work.getLevel() == null) {
+                    filled++;
+                }
+                work.fillTitleKoIfBlank(value(row, "title_ko"));
+                work.fillLevelIfBlank(level(value(row, "level")));
+                work.addAliases(SeedCsvReader.multi(value(row, "aliases"), MULTI_SEPARATOR), AliasSource.SEED);
+            }
+            recordLoaded(SeedType.WORK_METADATA, canonicalUrl);
         }
         return filled;
     }

@@ -268,6 +268,8 @@ export function crawlJob(overrides = {}) {
     stopRequested: false,
     stoppedByRestart: false,
     fetchFiles: true,
+    // 02_API §6-2·§6-3(2026-09-23 신설) — 이 작업이 찾는 대상 구분. 생략하면 PIANO(옛 동작과 같음).
+    targetSection: "PIANO",
     totalCount: 50,
     processedCount: 12,
     successCount: 11,
@@ -576,6 +578,8 @@ export function adminWorkDetail(overrides = {}) {
     imslpUrl: "https://imslp.org/wiki/Piano_Sonata_No.14,_Op.27_No.2_(Beethoven,_Ludwig_van)",
     hidden: false,
     hiddenReason: null,
+    // 02_API §4-7 · §4-8-1(2026-09-23 신설) — 관리자가 구분을 바꾸는 유일한 경로. 생략하면 PIANO.
+    section: "PIANO",
     status: "READY",
     needsWork: false,
     missing: [],

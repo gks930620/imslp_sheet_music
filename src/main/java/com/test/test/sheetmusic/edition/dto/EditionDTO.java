@@ -1,6 +1,7 @@
 package com.test.test.sheetmusic.edition.dto;
 
 import com.test.test.sheetmusic.edition.EditionKind;
+import com.test.test.sheetmusic.edition.EditionNature;
 import com.test.test.sheetmusic.edition.EditionScope;
 import com.test.test.sheetmusic.edition.KoreaCopyright;
 import lombok.AllArgsConstructor;
@@ -41,4 +42,7 @@ public class EditionDTO {
     private boolean downloadable;
     private boolean largeFile;
     private String downloadUrl;
+
+    /** 계산값 (02 §13-4) — 저장 요청이 보내도 무시한다. */
+    private EditionNature editionNature;
 }

@@ -18,14 +18,14 @@ import java.util.UUID;
 /**
  * 로컬 파일 저장 전략 (폴백).
  * - {@code app.bucket.endpoint} 가 비어 있을 때(로컬 개발/테스트) 활성화된다. → §5-3
- * - {@code ${FILE_UPLOAD_DIR:./uploads}} 디렉토리에 파일 저장.
+ * - {@code ${FILE_UPLOAD_DIR:./data/uploads}} 디렉토리에 파일 저장.
  */
 @Component
 @Slf4j
 @ConditionalOnExpression("'${app.bucket.endpoint:}'.trim().length() == 0")
 public class LocalFileStorage implements FileStorageStrategy {
 
-    @Value("${file.upload-dir:./uploads/}")
+    @Value("${file.upload-dir:./data/uploads/}")
     private String uploadDir;
 
     @Override

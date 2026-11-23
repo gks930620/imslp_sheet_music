@@ -14,7 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 악기 구분 경로의 화면 셸 — docs/설계/02_API_명세서.md §0-5, 03_기술결정.md §21.
+ * 악기 구분 경로의 화면 셸 — docs/작업자_문서/설계/02_API_명세서.md §0-5, 03_기술결정.md §21.
  *
  * <p><b>회귀 가드다(처음부터 초록이어야 한다).</b> "경로 접두사를 골라도 백엔드가 한 줄도 안 바뀐다" 가
  * 그 선택의 근거 4번이었고(03 §21-2), 그 근거가 사실인지 여기서 확인한다.

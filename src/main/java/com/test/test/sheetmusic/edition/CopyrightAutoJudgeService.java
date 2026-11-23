@@ -137,7 +137,8 @@ public class CopyrightAutoJudgeService {
     }
 
     /**
-     * 추천이 없는 곡마다 {@code FREE} 이고 파일이 있는 전곡·전체 악보 판본을 하나 골라 추천으로 지정한다.
+     * 추천이 없는 곡마다 문턱(02 §13-1)을 통과한 판본 중 연습용 기준 1위({@link PracticeRanking#order})를 추천으로 지정한다.
+     * 후보가 하나도 없으면(예: 자필 원고뿐) 지정하지 않고 곡은 준비 중으로 남는다.
      * 판정만 하면 곡이 계속 {@code PREPARING} 이라 사용자가 받을 수 있는 곡은 여전히 0개다.
      * <b>이미 추천이 있는 곡은 건드리지 않는다</b>(관리자가 손으로 지정한 것을 덮지 않는다).
      *
@@ -150,17 +151,20 @@ public class CopyrightAutoJudgeService {
         for (EditionEntity edition : editionRepository.findRecommendCandidates()) {
             boolean free = edition.getKoreaCopyright() == KoreaCopyright.FREE
                     || newlyFreeEditionIds.contains(edition.getId());
-            if (free) {
+            // 문턱(02 §13-1)을 여기서 건다 — 자필 원고·혼자 칠 수 없는 판본·표지·부분 악보는 후보가 아니다.
+            // 정렬만 바꾸고 문턱을 안 걸면 "읽을 수 없는 것을 받으세요" 로 내놓게 된다(월광 자필 사례).
+            if (free && PracticeRanking.isPracticeCandidate(edition)) {
                 byWork.computeIfAbsent(edition.getWork().getId(), key -> new ArrayList<>()).add(edition);
             }
         }
         int assigned = 0;
         for (Map.Entry<Long, List<EditionEntity>> entry : byWork.entrySet()) {
             List<EditionEntity> candidates = entry.getValue();
-            candidates.sort(RECOMMEND_ORDER);
+            candidates.sort(PracticeRanking.order());
             EditionEntity best = candidates.get(0);
             if (!dryRun) {
                 best.getWork().recommend(best);
+                // candidateCount 는 문턱을 통과한 후보 수다(02 §13-5) — 전체 판본 수가 아니다.
                 recommendationLogService.recordAutoAssigned(entry.getKey(), best, candidates.size(), 1, decidedAt);
             }
             assigned++;

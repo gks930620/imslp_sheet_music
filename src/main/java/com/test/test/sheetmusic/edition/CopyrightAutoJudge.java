@@ -1,5 +1,8 @@
 package com.test.test.sheetmusic.edition;
 
+import java.util.Locale;
+import java.util.Set;
+
 /**
  * 저작권 자동 판정 규칙 (기획 {@code 02_저작권_판정_지침.md} 부록 A §A-1, 02_API_명세서 §5-11).
  *
@@ -96,9 +99,27 @@ public final class CopyrightAutoJudge {
         return Verdict.skip(SkipReason.EDITOR_UNVERIFIABLE);
     }
 
+    /**
+     * IMSLP {@code editor}/{@code arranger} 칸에 사람 이름 대신 들어오는 "초판 그대로" 판본 설명
+     * (기획 {@code 02_저작권_판정_지침.md} 부록 B-1, 2026-09-23 — 716건 전수 집계로 4개 값 확정).
+     * 이 값은 "편집 작업이 없었다"는 뜻이라, 규칙 5·6·7 의 판단에서 표기 없음과 같게 취급한다.
+     *
+     * <p><b>전체 문자열 단위 완전 일치만 쓴다 — {@code "; "} 로 쪼갠 조각별 대조는 하지 않는다.</b>
+     * 실제 IMSLP 마크업에 {@code <a>Ludwig Nohl</a>&nbsp;(1831–1885)<br>First edition} 같은 셀이 있어
+     * (elise.html, IMSLP103834) 파서가 {@code "Ludwig Nohl; First edition"} 로 저장한다 — 조각 단위로
+     * 대조하면 실존 편집자가 섞인 값도 걸려 잘못 열린다(부록 B-1 "부분 일치·접두어 매칭은 쓰지 않는다").
+     */
+    private static final Set<String> NO_EDITORIAL_WORK_NOTATIONS = Set.of(
+            "first edition", "first edition (reprint)", "first edition (reissue)", "first edition (french)");
+
     /** 새로 보호될 편집·편곡 작업이 없는가. */
     private static boolean hasNoEditorialWork(String editor, String arranger, EditionKind kind) {
-        return isBlank(editor) && isBlank(arranger) && kind != EditionKind.ARRANGEMENT;
+        return kind != EditionKind.ARRANGEMENT && isEditorClear(editor) && isEditorClear(arranger);
+    }
+
+    /** 표기가 없거나(원래 규칙), 부록 B-1 목록과 완전 일치하는 "편집 작업 없음" 판본 설명이면 편집자 없음으로 본다. */
+    public static boolean isEditorClear(String value) {
+        return isBlank(value) || NO_EDITORIAL_WORK_NOTATIONS.contains(value.trim().toLowerCase(Locale.ROOT));
     }
 
     private static boolean isBlank(String value) {

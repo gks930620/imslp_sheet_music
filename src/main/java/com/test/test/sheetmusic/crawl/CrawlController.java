@@ -43,7 +43,8 @@ public class CrawlController {
             @Valid @RequestBody CrawlCheckDTOs.JobRequest request,
             @AuthenticationPrincipal CustomUserAccount account) {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(
-                crawlService.createJob(request.getItems(), request.fetchFilesOrDefault(), username(account))));
+                crawlService.createJob(request.getItems(), request.fetchFilesOrDefault(), request.getSection(),
+                        username(account))));
     }
 
     @PostMapping("/jobs/{id}/stop")

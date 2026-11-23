@@ -30,12 +30,19 @@ import org.springframework.core.io.ClassPathResource;
  * <h3>픽스처 ({@code src/test/resources/imslp/})</h3>
  * <table>
  *   <tr><th>정규 URL</th><th>HTML</th><th>위키텍스트</th><th>카테고리</th><th>기대 결과</th></tr>
- *   <tr><td>{@link #MOONLIGHT_URL}</td><td>moonlight.html (판본 블록 7개 = PDF 8개)</td><td>moonlight.wikitext</td><td>For_piano 포함</td><td>판본 8개, 파일 2개(#32718, #00014)</td></tr>
- *   <tr><td>{@link #ELISE_URL}</td><td>elise.html (블록 7개 = 파일 8개, 그중 .zip 1개·Sketches 탭 1개)</td><td>elise.wikitext (실제 원문)</td><td>For_piano 포함</td><td>판본 6개, 파일 2개(#103834, #05929)</td></tr>
+ *   <tr><td>{@link #MOONLIGHT_URL}</td><td>moonlight.html (판본 블록 7개 = PDF 8개)</td><td>moonlight.wikitext</td><td>For_piano 포함</td><td>판본 8개, 파일 2개(<b>#926972 → #32718</b>)</td></tr>
+ *   <tr><td>{@link #ELISE_URL}</td><td>elise.html (블록 7개 = 파일 8개, 그중 .zip 1개·Sketches 탭 1개)</td><td>elise.wikitext (실제 원문)</td><td>For_piano 포함</td><td>판본 6개, 파일 <b>1개</b>(#103834)</td></tr>
  *   <tr><td>{@link #SYMPHONY5_URL}</td><td>symphony5.html (수작성, Instrumentation=orchestra)</td><td>symphony5.wikitext</td><td>For_orchestra</td><td>곡 숨김(NOT_PIANO_SOLO), 파일 0</td></tr>
  *   <tr><td>{@link #BACH_INVENTIONS_URL}</td><td>bach_inventions.html (수작성, Instrumentation=harpsichord, PDF 2개)</td><td>bach_inventions.wikitext</td><td>For_harpsichord + For_piano_(arr)</td><td>판본 2개(#02001 PD·#02002 CC BY-SA), <b>숨기지 않는다</b>(02 §6-11)</td></tr>
+ *   <tr><td>{@link #VIOLIN_PIANO_SONATA_URL}</td><td>violin_piano_sonata.html (수작성, Instrumentation=violin, piano, PDF 1개)</td><td>violin_piano_sonata.wikitext</td><td>For_violin,_piano(카테고리 이름 자체는 2악기라 1단계 정확 일치는 안 걸림)</td><td>판본 1개(#03001 PD). <b>PIANO 대상 작업에서는 숨김(NOT_PIANO_SOLO)</b>, <b>VIOLIN 대상 작업에서는 숨기지 않는다</b>(02 §6-11-1, 2026-09-23)</td></tr>
  * </table>
- * 픽스처는 {@link #reset()} 마다 기본값으로 되돌아간다 — 테스트가 {@link #registerFixture} 로 바꿔도 다음 테스트에 새지 않는다.
+ * <p><b>"파일 n개" 는 {@code PracticeRanking.pickPair}(02 §13-7, 2026-11-23) 의 결과다</b> — 다운로드 수 상위 2개가 아니라
+ * [연습용 순위 1위, 성격이 다른 것 중 최고 순위 1개]. 월광은 2024년 CC BY-SA 조판 #926972(3,083회)가 1위이고
+ * 두 번째 칸은 성격이 다른 교정 인쇄본 #32718(77,476회)이다 — 옛 2등 #00014(56,391회)는 성격이 같아 빠진다.
+ * 엘리제는 재배포 가능 후보(#103834·#05929·#11471)가 전부 {@code PRINTED} 라 두 번째 칸이 비어 <b>1개</b>다.
+ * 새 규칙 자체는 전용 픽스처 {@code practice_fetch}({@code PracticeFetchTargetsIntegrationTest})가 덮는다.
+ *
+ * <p>픽스처는 {@link #reset()} 마다 기본값으로 되돌아간다 — 테스트가 {@link #registerFixture} 로 바꿔도 다음 테스트에 새지 않는다.
  * 등록되지 않은 URL 은 {@link ImslpPageNotFoundException}. 모든 파일 다운로드는 {@code imslp/sample-crawl.pdf}(2쪽, 661바이트)를 복사한다.
  *
  * <h3>시나리오 제어</h3>
@@ -56,6 +63,8 @@ public class FakeImslpClient implements ImslpClient {
     public static final String ELISE_URL = "https://imslp.org/wiki/Für_Elise,_WoO_59_(Beethoven,_Ludwig_van)";
     public static final String SYMPHONY5_URL = "https://imslp.org/wiki/Symphony_No.5,_Op.67_(Beethoven,_Ludwig_van)";
     public static final String BACH_INVENTIONS_URL = "https://imslp.org/wiki/15_Inventions,_BWV_772-786_(Bach,_Johann_Sebastian)";
+    /** 바이올린+피아노 소나타 (2026-09-23, 02 §6-11-1) — VIOLIN 대상 수집의 "편성이 맞는다" 픽스처. */
+    public static final String VIOLIN_PIANO_SONATA_URL = "https://imslp.org/wiki/Violin_Sonata_No.1,_Op.1_(Testcomposer,_Fake)";
 
     public static final String SAMPLE_PDF_RESOURCE = "imslp/sample-crawl.pdf";
     public static final int SAMPLE_PDF_PAGE_COUNT = 2;
@@ -85,12 +94,13 @@ public class FakeImslpClient implements ImslpClient {
         registerDefaultFixtures();
     }
 
-    /** 기본 픽스처 4종. {@link #reset()} 이 매번 다시 등록하므로 테스트가 픽스처를 바꿔도 다음 테스트에 새지 않는다. */
+    /** 기본 픽스처 5종. {@link #reset()} 이 매번 다시 등록하므로 테스트가 픽스처를 바꿔도 다음 테스트에 새지 않는다. */
     private void registerDefaultFixtures() {
         registerFixture(MOONLIGHT_URL, "moonlight");
         registerFixture(ELISE_URL, "elise");
         registerFixture(SYMPHONY5_URL, "symphony5");
         registerFixture(BACH_INVENTIONS_URL, "bach_inventions");
+        registerFixture(VIOLIN_PIANO_SONATA_URL, "violin_piano_sonata");
     }
 
     /** 픽스처 3종을 {@code imslp/{name}.html|wikitext|categories.txt} 에서 읽어 등록한다. */

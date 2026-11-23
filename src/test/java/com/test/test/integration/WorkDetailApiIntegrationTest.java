@@ -16,7 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * GET /api/works/{id} — docs/설계/02_API_명세서.md §3-3 (WorkDetailDTO, EditionDTO §2-3).
+ * GET /api/works/{id} — docs/작업자_문서/설계/02_API_명세서.md §3-3 (WorkDetailDTO, EditionDTO §2-3).
  */
 class WorkDetailApiIntegrationTest extends SheetMusicFixtureSupport {
 

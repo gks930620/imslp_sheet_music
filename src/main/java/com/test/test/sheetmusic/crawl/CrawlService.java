@@ -9,6 +9,7 @@ import com.test.test.sheetmusic.crawl.dto.CrawlJobDTO;
 import com.test.test.sheetmusic.crawl.repository.CrawlItemRepository;
 import com.test.test.sheetmusic.crawl.repository.CrawlJobRepository;
 import com.test.test.sheetmusic.edition.repository.EditionRepository;
+import com.test.test.sheetmusic.work.Section;
 import com.test.test.sheetmusic.work.WorkEntity;
 import com.test.test.sheetmusic.work.repository.WorkRepository;
 import java.util.ArrayList;
@@ -103,14 +104,15 @@ public class CrawlService {
 
     @Transactional
     public CrawlJobDTO createJob(List<CrawlCheckDTOs.JobItemRequest> requestItems, boolean fetchFiles,
-                                 String createdBy) {
+                                 String section, String createdBy) {
         requireNoActiveJob();
+        Section targetSection = parseTargetSection(section);
 
         List<PlannedItem> planned = plan(requestItems);
         if (planned.stream().noneMatch(PlannedItem::isProcessable)) {
             throw new BusinessRuleException("수집할 주소가 없어요");
         }
-        return startJob(planned, fetchFiles, createdBy, null);
+        return startJob(planned, fetchFiles, targetSection, createdBy, null);
     }
 
     // ===== §6-7 중지 =====
@@ -171,14 +173,26 @@ public class CrawlService {
         if (planned.isEmpty()) {
             throw new BusinessRuleException("수집할 주소가 없어요");
         }
-        return startJob(planned, job.isFetchFiles(), createdBy, jobId);
+        // retry-failed 는 새 section 을 받지 않는다 — 원본 작업의 targetSection 을 그대로 물려받는다(02 §6-2).
+        return startJob(planned, job.isFetchFiles(), job.getTargetSection(), createdBy, jobId);
     }
 
     // ===== 내부 =====
 
-    private CrawlJobDTO startJob(List<PlannedItem> planned, boolean fetchFiles, String createdBy, Long retryOfJobId) {
+    /** §0-7·§6-2 와 같은 파서. {@code ORCHESTRA} 는 1차 범위 밖이라 작업 생성에서 막는다(01_ERD §9-4). */
+    private Section parseTargetSection(String raw) {
+        Section section = Section.from(raw);
+        if (section == Section.ORCHESTRA) {
+            throw new BusinessRuleException("오케스트라 수집은 아직 지원하지 않아요");
+        }
+        return section;
+    }
+
+    private CrawlJobDTO startJob(List<PlannedItem> planned, boolean fetchFiles, Section targetSection,
+                                 String createdBy, Long retryOfJobId) {
         CrawlJobEntity job = CrawlJobEntity.builder()
                 .fetchFiles(fetchFiles)
+                .targetSection(targetSection)
                 .totalCount(planned.size())
                 .createdBy(createdBy)
                 .retryOfJobId(retryOfJobId)

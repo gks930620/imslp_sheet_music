@@ -145,6 +145,7 @@ public class AdminWorkService {
 
         WorkEntity work = WorkEntity.builder()
                 .composer(composer)
+                .section(Section.from(request.getSection()))
                 .titleKo(request.getTitleKo())
                 .titleOriginal(request.getTitleOriginal())
                 .level(Level.parse(request.getLevel()))
@@ -170,13 +171,23 @@ public class AdminWorkService {
                 .orElseThrow(() -> EntityNotFoundException.of("작곡가", request.getComposerId()));
         String canonicalUrl = canonicalUrl(request.getImslpUrl());
         requireUniqueUrl(canonicalUrl, id);
+        requireSoloRecommendationToOpen(work, request);
 
         work.update(composer, request.getTitleKo(), request.getTitleOriginal(), Level.parse(request.getLevel()),
                 request.getCompositionYear(), request.getMusicalKey(), request.getMovements(),
-                request.getMovementPageGuide(), request.getCollectionGuide(), canonicalUrl, request.isHidden());
+                request.getMovementPageGuide(), request.getCollectionGuide(), canonicalUrl, request.isHidden(),
+                Section.from(request.getSection()));
         work.replaceAliases(request.getAliases(), AliasSource.ADMIN);
         work.replaceCatalogNumbers(request.getCatalogNumbers());
         return toDetail(work);
+    }
+
+    /** 숨김 → 공개로 풀 때 추천 판본이 혼자 칠 수 없는 악보이면 막는다 (02 §13-5). */
+    private void requireSoloRecommendationToOpen(WorkEntity work, WorkSaveDTO request) {
+        EditionEntity recommended = work.getRecommendedEdition();
+        if (work.isHidden() && !request.isHidden() && recommended != null && recommended.isNonSolo()) {
+            throw new BusinessRuleException("추천 판본이 혼자 칠 수 없는 악보라 공개할 수 없어요 — 독주용 판본을 추천으로 지정해 주세요");
+        }
     }
 
     // ===== §4-7-1 바뀐 이력 전부 =====
@@ -277,6 +288,7 @@ public class AdminWorkService {
                 .id(work.getId())
                 .titleKo(work.getTitleKo())
                 .titleOriginal(work.getTitleOriginal())
+                .section(work.getSection())
                 .composer(AdminWorkDetailDTO.Composer.from(work.getComposer()))
                 .catalogNumbers(work.getCatalogNumbers().stream()
                         .map(WorkCatalogNumberEntity::getCatalogValue).toList())

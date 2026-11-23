@@ -71,4 +71,7 @@ public class EditionSaveDTO {
 
     @Size(max = 200, message = "200자를 넘을 수 없어요")
     private String ccAttribution;
+
+    /** 혼자 칠 수 없는 판본 표시. 생성 시 null → false, 수정 시 null(키 없음) → 기존 값 유지 (02 §13-4). */
+    private Boolean nonSolo;
 }

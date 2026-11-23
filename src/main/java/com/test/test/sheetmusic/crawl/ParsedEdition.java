@@ -35,4 +35,7 @@ public class ParsedEdition {
     private String plateNumber;
     private String imslpCopyrightText;
     private LicenseCode imslpLicenseCode;
+
+    /** IMSLP 위키텍스트 {@code Image Type} (Normal Scan/Typeset/Manuscript Scan…) — 자필 원고 탐지 신호 (02 §13-3). */
+    private String imageType;
 }

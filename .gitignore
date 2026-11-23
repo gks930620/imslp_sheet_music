@@ -3,6 +3,7 @@
 
 # Log file
 *.log
+# 옛 위치 logs/ 규칙은 data/logs/ 이동이 끝날 때까지 유지 (data/ 는 아래 /data/ 가 이미 무시)
 logs/
 
 # BlueJ files
@@ -107,9 +108,11 @@ Thumbs.db
 # application-prod.yml은 환경변수로 처리되므로 커밋 가능
 application-prod.properties
 
+# 로컬 업로드 PDF(남의 저작물) — 위치가 data/uploads/ 로 바뀌었다. 이동 전까지는 옛 /uploads/ 규칙도 남긴다 (런북 참고)
 /uploads/
 
 # 로컬 파일 H2 DB (03_기술결정 §17) — 수집 데이터가 재시작에도 남게 하는 로컬 전용 파일. 절대 커밋하지 않는다.
+# 로컬 DB(h2/)·업로드(uploads/)·로그(logs/)·백업(backups/) 전부 이 아래로 모은다
 /data/
 
 # React frontend
@@ -126,5 +129,5 @@ node_modules/
 # 임시 작업 폴더
 scratch/
 
-# 로컬 DB 백업 스냅샷 (수집물 포함) — 절대 커밋하지 않는다
+# 로컬 DB 백업 스냅샷 (수집물 포함) — 절대 커밋하지 않는다. 지금은 루트의 data_backup_*/ , 이동 후엔 data/backups/ (이미 /data/ 로 무시됨)
 data_backup_*/

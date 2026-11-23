@@ -34,7 +34,10 @@ import org.hibernate.type.SqlTypes;
  */
 @Entity
 @Table(name = "work_recommendation_log",
-        indexes = @Index(name = "idx_work_recommendation_log_work", columnList = "work_id, decided_at, id"))
+        indexes = {
+                @Index(name = "idx_work_recommendation_log_work", columnList = "work_id, decided_at, id"),
+                @Index(name = "idx_recommendation_log_batch", columnList = "batch_id")
+        })
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class WorkRecommendationLogEntity {
@@ -153,6 +156,10 @@ public class WorkRecommendationLogEntity {
     @Column(name = "cleared_reason", length = 30)
     private RecommendationClearedReason clearedReason;
 
+    /** 재선정 실행 단위 (02 §13-9) — 되돌리기의 묶음 키. 그 밖의 줄은 NULL. */
+    @Column(name = "batch_id", length = 36)
+    private String batchId;
+
     private WorkRecommendationLogEntity(Long workId, Instant decidedAt, RecommendationSource source,
                                         RecommendationAction action, Long decidedByUserId,
                                         String decidedByNickname, EditionEntity edition, EditionEntity previousEdition,
@@ -195,7 +202,40 @@ public class WorkRecommendationLogEntity {
                                                             int candidateCount, int rank) {
         return new WorkRecommendationLogEntity(workId, decidedAt, RecommendationSource.AUTO,
                 RecommendationAction.ASSIGNED, null, null, edition, null,
-                RecommendationAutoRule.MOST_IMSLP_DOWNLOADS, candidateCount, rank, null, null, null);
+                RecommendationAutoRule.PRACTICE_TIER, candidateCount, rank, null, null, null);
+    }
+
+    /**
+     * 재선정(02 §13-9) 교체 — 처음 지정이 아니므로 {@code previousEdition} 에 바뀌기 전 추천을 스냅샷한다.
+     * 근거 숫자는 그 순간 값이다(후보 수·순위 1·고른 판본의 다운로드 수).
+     */
+    public static WorkRecommendationLogEntity practiceReassigned(Long workId, Instant decidedAt,
+                                                                  EditionEntity edition, EditionEntity previousEdition,
+                                                                  int candidateCount, String batchId) {
+        return new WorkRecommendationLogEntity(workId, decidedAt, RecommendationSource.AUTO,
+                RecommendationAction.ASSIGNED, null, null, edition, previousEdition,
+                RecommendationAutoRule.PRACTICE_TIER, candidateCount, 1, null, null, null).inBatch(batchId);
+    }
+
+    /** 재선정을 되돌린 줄 (02 §13-9) — 이 줄이 맨 위인 곡은 다음 미리보기에서 사람이 정한 것으로 보호된다. */
+    public static WorkRecommendationLogEntity practiceUndone(Long workId, Instant decidedAt, EditionEntity edition,
+                                                              EditionEntity previousEdition, String batchId) {
+        return new WorkRecommendationLogEntity(workId, decidedAt, RecommendationSource.AUTO,
+                RecommendationAction.ASSIGNED, null, null, edition, previousEdition,
+                RecommendationAutoRule.PRACTICE_TIER_UNDO, null, null, null, null, null).inBatch(batchId);
+    }
+
+    /** 재선정이 연습용 기준 밖 추천을 내림 (02 §13-9) — 실행한 관리자가 주체다. */
+    public static WorkRecommendationLogEntity practiceCleared(Long workId, Instant decidedAt, Long decidedByUserId,
+                                                               String decidedByNickname, EditionEntity clearedEdition,
+                                                               String batchId) {
+        return cleared(workId, decidedAt, decidedByUserId, decidedByNickname, clearedEdition,
+                RecommendationClearedReason.NOT_PRACTICE_READY).inBatch(batchId);
+    }
+
+    private WorkRecommendationLogEntity inBatch(String batchId) {
+        this.batchId = batchId;
+        return this;
     }
 
     /** 추천이 빠짐 (02 §5-3·§5-5) — 지워지거나 파일이 떨어진 판본을 {@code previousEdition} 자리에 스냅샷한다. */

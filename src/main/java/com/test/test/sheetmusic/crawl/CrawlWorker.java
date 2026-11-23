@@ -2,6 +2,7 @@ package com.test.test.sheetmusic.crawl;
 
 import com.test.test.sheetmusic.edition.LicenseCode;
 import com.test.test.sheetmusic.edition.dto.EditionFileUploadDTO;
+import com.test.test.sheetmusic.work.Section;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -28,6 +29,8 @@ public class CrawlWorker {
     private static final Duration PAUSE_DURATION = Duration.ofMinutes(10);
     private static final long PAUSE_POLL_MILLIS = 5000L;
     private static final String UNAVAILABLE_REASON = "IMSLP가 응답하지 않아요";
+    /** edition.imslp_image_type 컬럼 길이 (01_ERD §3-6). */
+    private static final int IMAGE_TYPE_MAX_LENGTH = 50;
 
     private final ImslpClient imslpClient;
     private final ImslpGate imslpGate;
@@ -77,11 +80,11 @@ public class CrawlWorker {
                 crawlPersistService.markCompleted(jobId);
                 return;
             }
-            processItem(jobId, itemId, state.isFetchFiles());
+            processItem(jobId, itemId, state.isFetchFiles(), state.getTargetSection());
         }
     }
 
-    private void processItem(Long jobId, Long itemId, boolean fetchFiles) {
+    private void processItem(Long jobId, Long itemId, boolean fetchFiles, Section targetSection) {
         CrawlItemEntity item = crawlPersistService.findItem(itemId);
         if (item == null) {
             return;
@@ -102,13 +105,13 @@ public class CrawlWorker {
 
             ParsedWorkPage parsed = workPageParser.parse(page);
             fillFromWikitext(parsed, wikitextPage);
-            boolean pianoSolo = parsed.isPianoSolo(wikitextPage.getCategories());
+            boolean matchesSection = parsed.matchesSection(targetSection, wikitextPage.getCategories());
 
-            upserted = crawlPersistService.upsertWork(parsed, pianoSolo);
+            upserted = crawlPersistService.upsertWork(parsed, matchesSection, targetSection);
 
-            if (!pianoSolo) {
+            if (!matchesSection) {
                 crawlPersistService.finishItemHidden(jobId, itemId, upserted.getWorkId(),
-                        upserted.getEditionCount());
+                        upserted.getEditionCount(), hiddenMessage(targetSection));
                 return;
             }
             // 02 §6-6 — PDF 판본이 하나도 없는 작품 페이지는 받아올 것이 없다.
@@ -211,6 +214,15 @@ public class CrawlWorker {
         return succeeded;
     }
 
+    /** 편성 불일치 숨김 메시지 — 대상 구분마다 다르다 (02 §6-4, 2026-09-23). */
+    private String hiddenMessage(Section targetSection) {
+        return switch (targetSection) {
+            case PIANO -> "피아노 독주곡이 아닌 것 같아요";
+            case VIOLIN -> "바이올린 편성이 아닌 것 같아요";
+            case ORCHESTRA -> throw new IllegalStateException("ORCHESTRA 대상 수집은 아직 지원하지 않아요 — §6-2 가 이미 막았어야 합니다");
+        };
+    }
+
     private void pauseOrStopIfUnavailable(Long jobId) {
         CrawlJobState state = crawlPersistService.jobState(jobId);
         if (state == null || state.getConsecutiveUnavailable() < UNAVAILABLE_THRESHOLD) {
@@ -237,6 +249,8 @@ public class CrawlWorker {
             if (block == null) {
                 continue;
             }
+            // 거울 필드 — 위키텍스트가 마스터이고 HTML 에는 없는 값이라 비어 있는지 보지 않고 그대로 채운다 (02 §13-6).
+            edition.setImageType(truncate(block.field("Image Type"), IMAGE_TYPE_MAX_LENGTH));
             if (isBlank(edition.getEditor())) {
                 edition.setEditor(block.field("Editor"));
             }
@@ -252,6 +266,17 @@ public class CrawlWorker {
                         LicenseCode.fromText(edition.getImslpCopyrightText()));
             }
         }
+    }
+
+    private static String truncate(String value, int maxLength) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        if (trimmed.isEmpty()) {
+            return null;
+        }
+        return trimmed.length() <= maxLength ? trimmed : trimmed.substring(0, maxLength);
     }
 
     private static boolean isBlank(String value) {

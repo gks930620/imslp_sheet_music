@@ -64,6 +64,30 @@ class HiddenWorkSectionIntegrationTest extends CrawlTestSupport {
         mockMvc.perform(get("/api/works/{id}", workId)).andExpect(status().isNotFound());
     }
 
+    @Test
+    @DisplayName("(2026-09-23 신설) 관리자는 이제 §4-8 로 이 곡의 구분을 정하고 숨김을 풀 수 있다 — 기획 8-7 절차")
+    void adminCanNowAssignASectionAndUnhideTheCrawlerHiddenWork() throws Exception {
+        Tokens admin = loginAdmin();
+
+        long jobId = startJob(admin, false, FakeImslpClient.SYMPHONY5_URL).path("id").asLong();
+        JsonNode item = item(awaitJobStatus(admin, jobId, "COMPLETED"), 1);
+        long workId = item.path("workId").asLong();
+        assertThat(getWork(admin, workId).path("hiddenReason").asText()).isEqualTo("NOT_PIANO_SOLO");
+        assertThat(sectionOf(workId)).isEqualTo("PIANO");
+
+        // 관리자가 곡을 보고(사람이 본다 — 기획 04 §2-2) 실제로는 관현악 총보이므로 여기서는 ORCHESTRA 를 고르고
+        // 싶겠지만 1단계 편성 판정은 VIOLIN 까지만 열려 있다 — 이 테스트는 "경로가 존재한다"만 검증한다.
+        java.util.Map<String, Object> form = workSaveBodyFrom(getWork(admin, workId));
+        form.put("section", "VIOLIN");
+        form.put("hidden", false);
+        JsonNode saved = data(adminPut(admin, "/api/admin/works/{id}", form, workId).andExpect(status().isOk()));
+
+        assertThat(saved.path("section").asText()).isEqualTo("VIOLIN");
+        assertThat(saved.path("hidden").asBoolean()).isFalse();
+        assertThat(saved.path("hiddenReason").isNull()).isTrue();
+        assertThat(sectionOf(workId)).isEqualTo("VIOLIN");
+    }
+
     private String sectionOf(long workId) {
         return jdbc.queryForObject("SELECT section FROM work WHERE id = ?", String.class, workId);
     }

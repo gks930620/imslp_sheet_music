@@ -140,6 +140,31 @@ class AdminSaveLengthValidationIntegrationTest extends AdminApiTestSupport {
                 .andExpect(status().isCreated());
     }
 
+    /**
+     * {@code musicalKey} 는 2026-09-23 이전 상한이 50자였다(01_ERD §9-6). 크롤러가 IMSLP {@code Key} 필드의
+     * 문장형 값(예: "Uses all major and minor keys …")을 그대로 넘기면서 컬럼 길이를 넘겨 곡 전체의 수집
+     * 트랜잭션이 롤백된 실데이터 사고가 있었다. 컬럼·DTO 를 같이 300자로 넓혔다 — 한쪽만 넓히면
+     * 수집은 성공하는데 그 곡을 관리자가 저장하려는 순간 400 이 나는 어긋남이 생긴다.
+     */
+    @Test
+    @DisplayName("곡: musicalKey 300자 초과 → 400 field musicalKey (경계값 300자는 201, 01_ERD §9-6)")
+    void work_musicalKey_maxLength() throws Exception {
+        Tokens admin = loginAdmin();
+        long composerId = createComposer(admin);
+
+        Map<String, Object> tooLong = workBody(composerId, "조성 길이", "Zz MusicalKey Too Long " + uniq());
+        tooLong.put("musicalKey", ascii(301));
+        adminPost(admin, "/api/admin/works", tooLong)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[*].field", hasItem("musicalKey")));
+
+        Map<String, Object> boundary = workBody(composerId, "조성 경계", "Zz MusicalKey Boundary " + uniq());
+        boundary.put("musicalKey", ascii(300));
+        adminPost(admin, "/api/admin/works", boundary)
+                .andExpect(status().isCreated());
+    }
+
     // ===== §5-2 / §5-9 판본·판정 =====
 
     @Test

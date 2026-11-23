@@ -19,7 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 검색 기준 {@code in} — docs/설계/02_API_명세서.md §3-1 "검색 기준 in", 기획 04 §4·§8-D·§8-E·§8-F.
+ * 검색 기준 {@code in} — docs/작업자_문서/설계/02_API_명세서.md §3-1 "검색 기준 in", 기획 04 §4·§8-D·§8-E·§8-F.
  *
  * <p>세 가지를 본다.
  * <ol>

@@ -204,6 +204,9 @@ public class WorkQueryService {
             if (edition.getId().equals(recommendedId)) {
                 recommended = editionDtoAssembler.toDto(edition, files);
             } else {
+                if (edition.isNonSolo()) {
+                    continue;   // 혼자 칠 수 없는 판본은 사용자 화면 어디에도 나오지 않는다 (02 §13-4)
+                }
                 otherEntities.add(edition);
             }
         }

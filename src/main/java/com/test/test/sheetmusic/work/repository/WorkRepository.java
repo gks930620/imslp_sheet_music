@@ -15,6 +15,10 @@ public interface WorkRepository extends JpaRepository<WorkEntity, Long>, WorkRep
 
     long countByComposerId(Long composerId);
 
+    /** 재선정(02 §13-9)·파일 계획(§13-8)의 대상 — 숨기지 않은 곡. */
+    @Query("select w from WorkEntity w where w.hidden = false order by w.id asc")
+    List<WorkEntity> findAllVisible();
+
     /** §3-7 {@code workCount} — 그 구분의 공개 곡 수. 404 조건은 작곡가 존재 여부뿐이라 이 값이 0 이어도 200 이다(02 §0-7). */
     @Query("select count(w) from WorkEntity w"
             + " where w.composer.id = :composerId and w.hidden = false and w.section = :section")

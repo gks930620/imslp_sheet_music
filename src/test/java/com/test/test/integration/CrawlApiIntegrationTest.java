@@ -19,8 +19,22 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * <p>워커는 {@link FakeImslpClient} 픽스처로 돈다(실제 IMSLP 없음). 비동기이므로 {@code awaitJob*} 폴링(최대 15초)으로 기다린다.
  * 격리 DB·시드 없음 — 월광은 CREATE 모드가 된다.
  *
- * <p>월광 픽스처 기대값(FakeImslpClient Javadoc): 판본 8개, 파일 상위 2개 = #32718(77476회) → #00014(56391회).
- * 엘리제: 판본 6개(.zip 1개·Sketches 탭 1개 제외), 파일 = #103834 → #05929.
+ * <p><b>파일 받기 계약 개정 (2026-11-23, 02 §13-7 — 옛 "다운로드 수 상위 2개" 폐기).</b>
+ * 이제 {@code PracticeRanking.pickPair} = <b>[연습용 순위 1위, 성격이 다른 것 중 최고 순위 1개]</b> 다.
+ * 같은 성격의 2등은 채우지 않으므로 <b>곡에 따라 파일이 1개일 수 있다.</b>
+ *
+ * <p>월광 픽스처: 판본 8개, 파일 2개 = <b>#926972 → #32718</b>.
+ * <ul>
+ *   <li>#926972 = 2024년 Lilypond 조판 · CC BY-SA · 3,083회 → 계층 {@code MODERN}(성격 {@code MODERN}) 이라 1위.
+ *       <b>다운로드 수가 25분의 1이어도 먼저 받는다</b> — 다운로드 수는 같은 계층 안 동점 처리로만 쓴다(§13-1).</li>
+ *   <li>#32718 = ca.1910 · 편집자 Köhler/Ruthardt · 77,476회 → {@code EDITED_PRINT}(성격 {@code PRINTED}) 중 1위
+ *       → "성격이 다른 것" 칸.</li>
+ *   <li>#00014(1921 Schenker · 56,391회)은 <b>옛 규칙의 2등</b>이지만 32718 과 성격이 같아 받지 않는다.</li>
+ * </ul>
+ *
+ * <p>엘리제 픽스처: 판본 6개(.zip 1개·Sketches 탭 1개 제외), 파일 <b>1개 = #103834</b>.
+ * 재배포 가능 후보(#103834 · #05929 · #11471)가 <b>전부 성격 {@code PRINTED}</b> 라 두 번째 칸이 빈다.
+ * 특히 #11471 은 2015년 Mutopia 조판이지만 라이선스가 {@code PD} 라 {@code MODERN}(CC0/CC BY/CC BY-SA 한정, §13-1)이 아니다.
  */
 class CrawlApiIntegrationTest extends CrawlTestSupport {
 
@@ -197,10 +211,13 @@ class CrawlApiIntegrationTest extends CrawlTestSupport {
         assertThat(item.path("finishedAt").isTextual()).isTrue();
         long workId = item.path("workId").asLong();
 
-        // 요청 예산: HTML 1 + 위키텍스트 1, 파일은 다운로드 수 상위 2개만, 상위 순서대로
+        // 요청 예산: HTML 1 + 위키텍스트 1, 파일은 pickPair 가 고른 2개만, 고른 순서대로
         assertThat(fakeImslp.getWorkPageRequests()).isEqualTo(1);
         assertThat(fakeImslp.getWikitextRequests()).isEqualTo(1);
-        assertThat(fakeImslp.getDownloadedFileIds()).containsExactly("32718", "00014");
+        assertThat(fakeImslp.getDownloadedFileIds())
+                .as("02 §13-7 — 다운로드 수 상위 2개(32718·00014)가 아니다. 1위는 다운로드가 25분의 1이어도 "
+                        + "2024년 CC BY-SA 현대 조판인 926972 이고, 두 번째 칸은 성격이 다른 것 중 1위인 교정 인쇄본 32718 이다")
+                .containsExactly("926972", "32718");
 
         adminGet(admin, "/api/admin/crawl/jobs/active")
                 .andExpect(status().isOk())
@@ -228,7 +245,27 @@ class CrawlApiIntegrationTest extends CrawlTestSupport {
         assertThat(work.path("editions")).hasSize(8);
 
         // ── 판본 ──
+        // 받은 파일 ①: 연습용 순위 1위 = 2024년 CC BY-SA 현대 조판. 왜 1위인지가 이 네 값에 다 있다 (02 §13-1).
+        JsonNode modern = editionByImslpFileId(work, "926972");
+        assertThat(modern.path("editionNature").asText()).isEqualTo("MODERN");
+        assertThat(modern.path("publishYear").asInt()).isEqualTo(2024);
+        assertThat(modern.path("imslpLicenseCode").asText()).isEqualTo("CC_BY_SA");
+        assertThat(modern.path("imslpDownloadCount").asInt()).isEqualTo(3083);
+        assertThat(modern.path("hasFile").asBoolean())
+                .as("계층이 위면 다운로드 수가 적어도 먼저 받는다 — 이 곡에서 가장 적게 받힌 전곡 판본이다")
+                .isTrue();
+        assertThat(modern.path("pageCount").asInt()).isEqualTo(FakeImslpClient.SAMPLE_PDF_PAGE_COUNT);
+        // 관리자 "후보" 배지도 같은 순위 1위다 (01_ERD §3-3 개정 2026-11-23) — 자동 지정이 고를 판본과 어긋나지 않는다.
+        // 배지 계약 전체는 RecommendCandidateBadgeIntegrationTest 담당.
+        assertThat(modern.path("isCandidate").asBoolean()).isTrue();
+        assertThat(work.path("candidateEditionId").asLong()).isEqualTo(modern.path("id").asLong());
+        assertThat(work.path("editions").get(0).path("id").asLong())
+                .as("§4-7 정렬 — 배지가 맨 앞")
+                .isEqualTo(modern.path("id").asLong());
+
+        // 받은 파일 ②: 성격이 다른 것(PRINTED) 중 최고 순위 = 교정 인쇄본. 이 곡의 다운로드 1위이기도 하다.
         JsonNode top = editionByImslpFileId(work, "32718");
+        assertThat(top.path("editionNature").asText()).isEqualTo("PRINTED");
         assertThat(top.path("kind").asText()).isEqualTo("COMPLETE_SCORE");
         assertThat(top.path("scope").asText()).isEqualTo("COMPLETE");
         assertThat(top.path("hasFile").asBoolean()).isTrue();
@@ -238,18 +275,23 @@ class CrawlApiIntegrationTest extends CrawlTestSupport {
         assertThat(top.path("imslpDownloadCount").asInt()).isEqualTo(77476);
         assertThat(top.path("imslpLicenseCode").asText()).isEqualTo("PD");
         assertThat(top.path("editor").asText()).contains("Köhler");
-        assertThat(top.path("isCandidate").asBoolean()).isTrue();
+        assertThat(top.path("isCandidate").asBoolean())
+                .as("다운로드 1위여도 배지가 아니다 — 옛 규칙(다운로드 최대)이면 이것이 후보였다")
+                .isFalse();
         assertThat(top.path("fileFetchedAt").isTextual()).isTrue();
-        assertThat(work.path("candidateEditionId").asLong()).isEqualTo(top.path("id").asLong());
-        assertThat(work.path("editions").get(0).path("id").asLong()).isEqualTo(top.path("id").asLong());   // 후보가 맨 앞
         // 받아온 미리보기 바이트가 살아 있는지만 본다. 수집 판본은 UNKNOWN 이라 §0-4(2026-09-08)에서
         // 비로그인 미리보기는 404 이므로 ADMIN 으로 묻는다 — 게이트는 EditionPreviewExposureIntegrationTest 담당.
         mockMvc.perform(get(top.path("previewUrl").asText())
                         .header(HttpHeaders.AUTHORIZATION, bearer(admin.accessToken())))
                 .andExpect(status().isOk());
 
+        // 옛 규칙의 2등(1921 Schenker, 56,391회). 새 규칙에서는 32718 과 성격이 같아 어느 칸에도 들어가지 않는다 —
+        // 파일은 못 받지만 판본 정보는 전부 남는다(§13-7 "같은 성격의 2등은 채우지 않는다").
         JsonNode schenker = editionByImslpFileId(work, "00014");
-        assertThat(schenker.path("hasFile").asBoolean()).isTrue();
+        assertThat(schenker.path("editionNature").asText()).isEqualTo("PRINTED");
+        assertThat(schenker.path("hasFile").asBoolean())
+                .as("성격이 같은 2등이라 받지 않는다 — 옛 '다운로드 상위 2개' 규칙이면 받혔을 파일")
+                .isFalse();
         assertThat(schenker.path("isCandidate").asBoolean()).isFalse();
         assertThat(schenker.path("imslpFileUrl").asText()).isEqualTo("https://imslp.org/wiki/Special:ImagefromIndex/00014");
         assertThat(schenker.path("imslpOriginalFileName").asText()).isEqualTo("Beethoven, L.v. - Piano Sonata 14.pdf");
@@ -264,7 +306,8 @@ class CrawlApiIntegrationTest extends CrawlTestSupport {
         assertThat(schenker.path("koreaCopyright").asText()).isEqualTo("UNKNOWN");
         assertThat(schenker.path("copyrightNote").isNull()).isTrue();
 
-        JsonNode third = editionByImslpFileId(work, "15808");   // 3위 → 파일 없음, 쪽수는 HTML 값
+        // 1802년 초판("First edition" 표기는 편집 작업 없음으로 본다 → 1850 미만이라 최하 계층) → 파일 없음, 쪽수는 HTML 값
+        JsonNode third = editionByImslpFileId(work, "15808");
         assertThat(third.path("hasFile").asBoolean()).isFalse();
         assertThat(third.path("pageCount").asInt()).isEqualTo(16);
         assertThat(third.path("fileSize").isNull()).isTrue();
@@ -283,7 +326,6 @@ class CrawlApiIntegrationTest extends CrawlTestSupport {
         assertThat(arrangement.path("arranger").asText()).isEqualTo("Jakub Kowalewski");
         assertThat(arrangement.path("hasFile").asBoolean()).isFalse();
 
-        assertThat(editionByImslpFileId(work, "926972").path("imslpLicenseCode").asText()).isEqualTo("CC_BY_SA");
         assertThat(editionByImslpFileId(work, "994719").path("hasFile").asBoolean()).isFalse();   // 같은 블록의 2번째 파일도 판본
 
         // 목록/상세/대시보드 연동
@@ -328,9 +370,13 @@ class CrawlApiIntegrationTest extends CrawlTestSupport {
         assertThat(done.path("successCount").asInt()).isEqualTo(2);
 
         JsonNode elise = item(done, 2);
-        assertThat(elise.path("message").asText()).isEqualTo("판본 6개, 파일 2개 받음");
+        assertThat(elise.path("message").asText())
+                .as("성격이 다른 후보가 없으면 파일은 1개다 — 2개를 억지로 채우지 않는다 (02 §13-7)")
+                .isEqualTo("판본 6개, 파일 1개 받음");
         assertThat(elise.path("workTitle").asText()).isEqualTo("Für Elise, WoO 59");
-        assertThat(fakeImslp.getDownloadedFileIds()).containsExactly("32718", "00014", "103834", "05929");
+        assertThat(fakeImslp.getDownloadedFileIds())
+                .as("월광은 [현대 조판, 교정 인쇄본] 2개, 엘리제는 후보가 전부 PRINTED 라 1개")
+                .containsExactly("926972", "32718", "103834");
 
         JsonNode moonlightWork = getWork(admin, item(done, 1).path("workId").asLong());
         JsonNode eliseWork = getWork(admin, elise.path("workId").asLong());
@@ -345,10 +391,20 @@ class CrawlApiIntegrationTest extends CrawlTestSupport {
         assertThat(nohl.path("scope").asText()).isEqualTo("COMPLETE");     // h4 헤딩 없는 단악장 작품 = 전곡
         assertThat(nohl.path("sectionLabel").isNull()).isTrue();
         assertThat(nohl.path("editor").asText()).contains("Nohl");
+        assertThat(nohl.path("editionNature").asText()).isEqualTo("PRINTED");
         assertThat(nohl.path("hasFile").asBoolean()).isTrue();
         assertThat(editionByImslpFileId(eliseWork, "103779").path("imslpLicenseCode").asText()).isEqualTo("CC_BY_NC_SA");
         assertThat(editionByImslpFileId(eliseWork, "103779").path("hasFile").asBoolean()).isFalse();   // NC 는 받지 않음
-        assertThat(editionByImslpFileId(eliseWork, "11471").path("hasFile").asBoolean()).isFalse();    // 3위
+        // 여기가 "파일 1개" 의 이유다 — 재배포 가능 후보가 전부 PRINTED 라 두 번째 칸(성격이 다른 것)이 빈다.
+        JsonNode mutopia = editionByImslpFileId(eliseWork, "11471");
+        assertThat(mutopia.path("imslpLicenseCode").asText()).isEqualTo("PD");
+        assertThat(mutopia.path("editionNature").asText())
+                .as("2015년 Mutopia 조판이지만 MODERN 은 CC0/CC BY/CC BY-SA 한정이다 (02 §13-1) — PD 는 PRINTED")
+                .isEqualTo("PRINTED");
+        assertThat(mutopia.path("hasFile").asBoolean()).isFalse();
+        assertThat(editionByImslpFileId(eliseWork, "05929").path("hasFile").asBoolean())
+                .as("옛 규칙의 2등(42,408회) — 1위 103834 와 성격이 같아 받지 않는다")
+                .isFalse();
         for (JsonNode edition : eliseWork.path("editions")) {
             assertThat(edition.path("imslpFileId").asText()).isNotIn("219532", "969424");   // .zip / Sketches 탭 제외
         }
@@ -439,6 +495,11 @@ class CrawlApiIntegrationTest extends CrawlTestSupport {
         assertThat(done.path("pausedUntil").isNull()).isTrue();
     }
 
+    /**
+     * 2026-11-23: 깨뜨리는 파일은 pickPair 의 <b>두 번째</b> 파일이어야 한다(= 32718). 첫 파일 926972 는 이미 받아 둔 뒤라
+     * "한 파일이 깨져도 나머지 판본·파일은 남는다" 를 그대로 본다. 옛 규칙에서 2등이던 00014 는 이제 받지 않으므로
+     * 그것으로 "나머지 파일"을 확인하면 규칙과 무관하게 늘 비어 있다.
+     */
     @Test
     void corrupt_file_marks_item_failed_but_keeps_editions_and_other_file() throws Exception {
         Tokens admin = loginAdmin();
@@ -456,7 +517,9 @@ class CrawlApiIntegrationTest extends CrawlTestSupport {
         JsonNode work = getWork(admin, item.path("workId").asLong());
         assertThat(work.path("editions")).hasSize(8);
         assertThat(editionByImslpFileId(work, "32718").path("hasFile").asBoolean()).isFalse();
-        assertThat(editionByImslpFileId(work, "00014").path("hasFile").asBoolean()).isTrue();
+        assertThat(editionByImslpFileId(work, "926972").path("hasFile").asBoolean())
+                .as("깨지기 전에 받은 다른 파일은 그대로 남는다")
+                .isTrue();
     }
 
     @Test
@@ -488,7 +551,7 @@ class CrawlApiIntegrationTest extends CrawlTestSupport {
     void exists_items_are_skipped_unless_refresh_and_refresh_never_refetches_files() throws Exception {
         Tokens admin = loginAdmin();
         long workId = crawlSingle(admin, MOONLIGHT, true);
-        assertThat(fakeImslp.getDownloadedFileIds()).hasSize(2);
+        assertThat(fakeImslp.getDownloadedFileIds()).containsExactly("926972", "32718");
 
         // EXISTS + refresh=false 만 있으면 처리할 항목 0개
         postJob(admin, jobBody(true, List.of(item(MOONLIGHT, false))))
@@ -515,7 +578,10 @@ class CrawlApiIntegrationTest extends CrawlTestSupport {
         assertThat(refreshItem.path("status").asText()).isEqualTo("SUCCESS");
         assertThat(refreshItem.path("message").asText()).isEqualTo("판본 정보 갱신 (파일 재요청 없음)");
         assertThat(refreshItem.path("workId").asLong()).isEqualTo(workId);
-        assertThat(fakeImslp.getDownloadedFileIds()).hasSize(4);   // 첫 수집 2 + 엘리제 2, 월광 재요청 없음
+        // 첫 수집(월광 2) + 엘리제 1. containsExactly 라 REFRESH 가 월광 파일을 다시 쳤다면 중복으로 드러난다.
+        assertThat(fakeImslp.getDownloadedFileIds())
+                .as("REFRESH 는 파일을 재요청하지 않는다 (02 §6-12)")
+                .containsExactly("926972", "32718", "103834");
 
         JsonNode work = getWork(admin, workId);
         assertThat(work.path("editions")).hasSize(8);   // 중복 생성 없음
@@ -586,7 +652,8 @@ class CrawlApiIntegrationTest extends CrawlTestSupport {
         JsonNode done = awaitJobStatus(admin, jobId, "COMPLETED");
         assertThat(item(done, 2).path("status").asText()).isEqualTo("SUCCESS");
         assertThat(done.path("successCount").asInt()).isEqualTo(2);
-        assertThat(fakeImslp.getDownloadedFileIds()).containsExactly("32718", "00014", "103834", "05929");   // 받은 파일은 다시 안 받음
+        // 월광 2(중지 전) + 엘리제 1(재개 후). 받은 파일은 다시 받지 않는다.
+        assertThat(fakeImslp.getDownloadedFileIds()).containsExactly("926972", "32718", "103834");
 
         adminPost(admin, "/api/admin/crawl/jobs/{id}/resume", json(), jobId)
                 .andExpect(status().isBadRequest());   // 대기 항목 0개

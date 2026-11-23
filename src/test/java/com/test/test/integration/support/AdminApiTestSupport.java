@@ -230,7 +230,10 @@ public abstract class AdminApiTestSupport extends ApiIntegrationTestSupport {
                 "movementPageGuide", text(detail, "movementPageGuide"),
                 "collectionGuide", text(detail, "collectionGuide"),
                 "imslpUrl", text(detail, "imslpUrl"),
-                "hidden", detail.path("hidden").asBoolean());
+                "hidden", detail.path("hidden").asBoolean(),
+                // 2026-09-23 — section 도 전체 교체 대상이다(02 §4-8-1). collectionGuide 와 같은 이유로
+                // 여기서 빠뜨리면 이 헬퍼를 쓰는 모든 "폼 왕복" 테스트가 조용히 PIANO 로 되돌린다.
+                "section", text(detail, "section"));
     }
 
     /** 곡을 숨기거나 다시 보이게 한다 (§4-8 전체 교체 PUT — 관리 화면의 숨김 토글과 같은 경로). */

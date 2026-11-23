@@ -40,7 +40,7 @@ function LegacyRedirect() {
   return <Navigate to={{ pathname: `/${DEFAULT_SECTION.slug}${suffix}`, search }} replace />;
 }
 
-// 라우트 표: docs/화면정의/00_공통_레이아웃_토큰.md §8 · 02_API §0-5 (2026-09-10 구분 경로)
+// 라우트 표: docs/작업자_문서/화면정의/00_공통_레이아웃_토큰.md §8 · 02_API §0-5 (2026-09-10 구분 경로)
 // 일반 화면은 전부 열린 구분(`/piano`) 아래. 준비 중 구분(`/violin`, `/orchestra`)은 안내 화면 하나뿐이고
 // 그 하위 경로·없는 구분 이름(`/cello`)은 `*` 로 떨어져 찾을 수 없는 페이지다(03 §21-1).
 // 관리 경로는 구분 밖 그대로, /admin 중첩 라우트 한 곳에서 AdminRoute 로 감싼다(새 관리 화면을 추가해도 가드가 빠지지 않게).

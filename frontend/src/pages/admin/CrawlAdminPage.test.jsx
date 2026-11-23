@@ -204,6 +204,64 @@ describe("CrawlAdminPage — 수집 시작", () => {
   });
 });
 
+// ─────────────────────────────────────────────────────────────────────────────
+// 수집 대상 구분 — 02_API §6-2·§6-3(2026-09-23 신설, senior-dev), 01_ERD §9-4
+//
+// 백엔드에 section 파라미터가 다 만들어져 있어도 이 화면에 고르는 자리가 없으면 관리자는
+// 바이올린 수집을 아예 못 돌린다. §6-1(확인)은 section 과 무관하므로(구분은 편성 판정에만 쓰이고
+// 판정은 실제 수집 단계에서만 돈다) 구분을 바꿔도 판정 결과를 다시 받을 필요가 없다 — fetchFiles 를
+// 바꿀 때와 다른 점이다(그건 estimatedSeconds 계산에 실제로 들어간다).
+//
+// 오케스트라 라디오는 두지 않는다 — 백엔드가 §6-2 에서 무조건 400 으로 막으므로(01_ERD §9-4,
+// 편성 판정 규칙이 아직 없다), 고를 수 있게 해 두면 "골랐는데 무조건 실패하는 선택지"가 된다.
+// 이건 이 프로젝트가 정확히 경계하는 함정이다(기획 04 §4-6 "우리가 보여준 예시가 0건이면 안 된다"와
+// 같은 원칙 — 여기서는 "고를 수 있는 선택지가 결과를 보장 못하면 안 된다"). 2단계에서 편성 규칙이
+// 생기면 라디오만 추가하면 된다(백엔드 계약은 이미 ORCHESTRA 값 자체를 안다).
+// ─────────────────────────────────────────────────────────────────────────────
+describe("CrawlAdminPage — 수집 대상 구분", () => {
+  it("기본값은 피아노이고, 선택지는 피아노·바이올린 둘뿐이다 — 오케스트라는 없다", async () => {
+    renderPage();
+    expect(screen.getByLabelText("피아노")).toBeChecked();
+    expect(screen.getByLabelText("바이올린")).not.toBeChecked();
+    expect(screen.queryByLabelText("오케스트라")).not.toBeInTheDocument();
+  });
+
+  it("구분을 바꿔 수집을 시작하면 POST jobs 본문에 그 값이 실린다", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await pasteAndCheck(user);
+    await user.click(screen.getByLabelText("바이올린"));
+    await user.click(screen.getByRole("button", { name: "수집 시작" }));
+    await waitFor(() => expect(findCalls(/\/api\/admin\/crawl\/jobs$/)).toHaveLength(1));
+    expect(findCall(/\/api\/admin\/crawl\/jobs$/).body.section).toBe("VIOLIN");
+  });
+
+  it("구분을 고르지 않고 시작하면 PIANO 로 나간다(생략과 같은 뜻)", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await pasteAndCheck(user);
+    await user.click(screen.getByRole("button", { name: "수집 시작" }));
+    await waitFor(() => expect(findCalls(/\/api\/admin\/crawl\/jobs$/)).toHaveLength(1));
+    expect(findCall(/\/api\/admin\/crawl\/jobs$/).body.section).toBe("PIANO");
+  });
+
+  it("구분을 바꿔도 판정이 낡지 않는다 — '다시 확인해 주세요' 가 뜨지 않고 수집 시작이 그대로 켜져 있다", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await pasteAndCheck(user);
+    await user.click(screen.getByLabelText("바이올린"));
+    expectNoText("다시 확인해 주세요");
+    expect(screen.getByRole("button", { name: "수집 시작" })).toBeEnabled();
+  });
+
+  // 문구 전문이 아니라 핵심 일부만 — 실제 편성과 안 맞으면 자동 숨김된다는 사실만 화면이 알리면 된다
+  // (designer 07_관리자_수집.md 화면 A 구성요소 표 보강, 2026-09-23)
+  it("구분 아래에 '실제 편성이 안 맞으면 자동으로 숨겨진다'는 도움말이 있다", async () => {
+    renderPage();
+    expectText("안 맞으면 자동으로 숨겨져요");
+  });
+});
+
 describe("CrawlAdminPage — 작업 목록", () => {
   it("최근 순 목록: 상태 문구·대상·성공·실패·건너뜀·걸린 시간·보기 링크", async () => {
     renderPage();

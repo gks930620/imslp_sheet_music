@@ -2,6 +2,7 @@ package com.test.test.sheetmusic.crawl.dto;
 
 import com.test.test.sheetmusic.crawl.CrawlJobStatus;
 import com.test.test.sheetmusic.crawl.CrawlStage;
+import com.test.test.sheetmusic.work.Section;
 import java.time.Instant;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -20,6 +21,8 @@ public class CrawlJobDTO {
     private boolean stopRequested;
     private boolean stoppedByRestart;
     private boolean fetchFiles;
+    /** 이 작업이 찾는 대상 구분 (02 §6-2·§6-3, 2026-09-23 신설) — 항상 있다. 옛 작업도 PIANO 로 채워진다. */
+    private Section targetSection;
     private int totalCount;
     private int processedCount;
     private int successCount;

@@ -30,7 +30,6 @@ import java.util.Map;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -107,6 +106,7 @@ public class AdminEditionService {
                 .copyrightNote(request.getCopyrightNote())
                 .ccLicenseName(request.getCcLicenseName())
                 .ccAttribution(request.getCcAttribution())
+                .nonSolo(Boolean.TRUE.equals(request.getNonSolo()))
                 .build();
         if (request.getKoreaCopyright() != KoreaCopyright.UNKNOWN) {
             edition.judgeCopyright(request.getKoreaCopyright(), request.getCopyrightNote(), username, Instant.now());
@@ -169,7 +169,7 @@ public class AdminEditionService {
         edition.updateFromAdmin(request.getKind(), request.getScope(), request.getMovementNumber(), pageCount,
                 request.getPublisher(), request.getPublishYear(), request.getPlateNumber(), request.getEditor(),
                 request.getArranger(), request.getScanner(), request.getImslpFileUrl(),
-                request.getImslpCopyrightText(), request.getCcLicenseName(), request.getCcAttribution(),
+                request.getImslpCopyrightText(), request.getCcLicenseName(), request.getCcAttribution(), request.getNonSolo(),
                 Instant.now());
         edition.applyCopyrightOnSave(request.getKoreaCopyright(), request.getCopyrightNote(), username, Instant.now());
 
@@ -283,6 +283,9 @@ public class AdminEditionService {
         RecommendationReason reason = parseReason(request.getReason());
         String note = normalizeAndValidateNote(reason, request.getNote());
 
+        if (edition.isNonSolo()) {
+            throw new BusinessRuleException("혼자 칠 수 없는 판본이라 추천으로 지정할 수 없어요");
+        }
         if (!edition.hasFile()) {
             throw new BusinessRuleException("파일이 없어 추천으로 지정할 수 없어요");
         }
@@ -513,15 +516,16 @@ public class AdminEditionService {
     }
 
     /**
-     * 추천 후보 (01_ERD §3-3): 전체 악보·전곡·파일 있음 중 IMSLP 다운로드 수 최대(동률이면 id 최소).
-     * 추천이 이미 있으면 후보를 표시하지 않는다 — {@link EditionDtoAssembler#candidateOf} 와 같은 규칙이다.
+     * 추천 후보 (01_ERD §3-3) — 규칙을 여기서 다시 쓰지 않고 {@link EditionDtoAssembler#candidateOf} 에 넘긴다.
+     * 곡 상세(§4-7)와 판본 단건(§5-4)이 <b>같은 함수</b>를 써야 한다: 2026-11-23 에 순위가 바뀌었을 때
+     * 규칙이 두 곳에 복사돼 있었다면 한쪽만 고쳐져 화면이 서로 다른 후보를 가리켰다.
+     * DB 는 문턱(전체 악보·전곡·파일 있음)까지만 거른다 — 순위는 SQL 로 표현할 수 없다(02 §13-1).
      */
     private Long candidateOf(Long workId, Long recommendedEditionId) {
         if (recommendedEditionId != null) {
             return null;
         }
-        List<EditionEntity> best = editionRepository.findCandidates(workId, PageRequest.of(0, 1));
-        return best.isEmpty() ? null : best.get(0).getId();
+        return EditionDtoAssembler.candidateOf(editionRepository.findFileCandidates(workId), recommendedEditionId);
     }
 
     private void validate(EditionSaveDTO request) {

@@ -114,6 +114,19 @@ public abstract class CrawlTestSupport extends AdminApiTestSupport {
         return jobBody(fetchFiles, items);
     }
 
+    /** 대상 구분을 실은 작업 생성 본문 (02 §6-2, 2026-09-23) — 생략하면(위 오버로드) 옛 동작과 같은 PIANO. */
+    protected Map<String, Object> jobBody(String section, boolean fetchFiles, List<Map<String, Object>> items) {
+        return json("items", items, "fetchFiles", fetchFiles, "section", section);
+    }
+
+    protected Map<String, Object> jobBody(String section, boolean fetchFiles, String... urls) {
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (String url : urls) {
+            items.add(item(url, false));
+        }
+        return jobBody(section, fetchFiles, items);
+    }
+
     protected ResultActions postJob(Tokens tokens, Map<String, Object> body) throws Exception {
         return adminPost(tokens, "/api/admin/crawl/jobs", body);
     }
@@ -121,6 +134,11 @@ public abstract class CrawlTestSupport extends AdminApiTestSupport {
     /** 작업 생성(201) → CrawlJobDTO. */
     protected JsonNode startJob(Tokens tokens, boolean fetchFiles, String... urls) throws Exception {
         return data(postJob(tokens, jobBody(fetchFiles, urls)).andExpect(status().isCreated()));
+    }
+
+    /** 대상 구분을 명시한 작업 생성(201) → CrawlJobDTO (02 §6-2, 2026-09-23). */
+    protected JsonNode startJob(Tokens tokens, String section, boolean fetchFiles, String... urls) throws Exception {
+        return data(postJob(tokens, jobBody(section, fetchFiles, urls)).andExpect(status().isCreated()));
     }
 
     protected JsonNode getJob(Tokens tokens, long jobId) throws Exception {

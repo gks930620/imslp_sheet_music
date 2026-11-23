@@ -15,7 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * SPA 라우트 등록 방식 — docs/설계/02_API_명세서.md §0-5, 03_기술결정.md §10.
+ * SPA 라우트 등록 방식 — docs/작업자_문서/설계/02_API_명세서.md §0-5, 03_기술결정.md §10.
  *
  * <ul>
  *   <li>HomeController 는 catch-all: 점(.)이 없는 첫 세그먼트가 api/uploads/assets/… 가 아니면 {@code forward:/index.html}</li>

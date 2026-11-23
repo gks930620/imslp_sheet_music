@@ -5,6 +5,7 @@ import com.test.test.sheetmusic.edition.dto.AdminEditionDTO;
 import com.test.test.sheetmusic.recommendation.dto.RecommendationSummaryDTO;
 import com.test.test.sheetmusic.work.HiddenReason;
 import com.test.test.sheetmusic.work.Level;
+import com.test.test.sheetmusic.work.Section;
 import com.test.test.sheetmusic.work.WorkMissing;
 import com.test.test.sheetmusic.work.WorkStatus;
 import java.time.Instant;
@@ -24,6 +25,11 @@ public class AdminWorkDetailDTO {
     private Long id;
     private String titleKo;
     private String titleOriginal;
+    /**
+     * 악기 구분 (02 §4-7·§4-8-1, 2026-09-23 신설) — 항상 있다. §4-8 요청 DTO 에 있는 필드는 같은 리소스의
+     * 상세 응답에도 있어야 한다는 규칙(위 {@code collectionGuide} 주석과 같은 이유) — 폼이 이 값을 왕복시킨다.
+     */
+    private Section section;
     private Composer composer;
     private List<String> catalogNumbers;
     private List<String> aliases;

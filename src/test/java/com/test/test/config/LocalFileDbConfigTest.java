@@ -35,16 +35,32 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class LocalFileDbConfigTest {
 
-    /** application.yml 의 {@code spring.datasource.url} 은 {@code ${LOCAL_DB_PATH:./data/devdb}} 로 경로를 받는다. */
+    /** application.yml 의 {@code spring.datasource.url} 은 {@code ${LOCAL_DB_PATH:./data/h2/devdb}} 로 경로를 받는다. */
     private static final String DB_PATH_PROPERTY = "LOCAL_DB_PATH";
     private static final String URL_PROPERTY = "spring.datasource.url";
 
     @Test
-    @DisplayName("application.yml 의 로컬 파일 H2 URL 로 커넥션이 열린다")
-    void local_file_h2_url_can_open_a_connection(@TempDir Path tempDir) throws Exception {
+    @DisplayName("application.yml 의 로컬 H2 URL 로 커넥션이 열린다 — 기본값은 인메모리다 (2026-11-23)")
+    void local_h2_url_can_open_a_connection(@TempDir Path tempDir) throws Exception {
         String url = localDatasourceUrl(tempDir.resolve("devdb").toString().replace(File.separatorChar, '/'));
 
-        assertThat(url).startsWith("jdbc:h2:file:");
+        // 2026-11-23 계약 변경: 로컬 기본이 파일 DB → 인메모리 + data-local.sql 이 됐다.
+        // 이 테스트의 본질은 "yml 에 적힌 URL 이 실제로 열리는가" 이고(옛 사고: H2 2.x 가 금지하는
+        // AUTO_SERVER+DB_CLOSE_ON_EXIT 조합으로 기동 즉시 죽었다), 파일이냐 메모리냐는 수단이다.
+        assertThat(url).startsWith("jdbc:h2:mem:");
+        try (Connection connection = DriverManager.getConnection(url, "sa", "")) {
+            assertThat(connection.isValid(5)).isTrue();
+        }
+    }
+
+    @Test
+    @DisplayName("수집용 파일 DB URL 로도 커넥션이 열린다 — LOCAL_DB_URL 로 바꿔 띄우는 경로")
+    void crawling_file_db_url_can_open_a_connection(@TempDir Path tempDir) throws Exception {
+        // 수집 결과는 재시작에 남아야 하므로 그때만 파일 DB 로 띄운다(application.yml 주석 참고).
+        // 그 URL 도 실제로 열리는지 못 박는다 — 아무 테스트도 밟지 않으면 깨진 사실이 기동 때 드러난다.
+        String url = "jdbc:h2:file:" + tempDir.resolve("devdb").toString().replace(File.separatorChar, '/')
+                + ";MODE=MySQL;DB_CLOSE_ON_EXIT=FALSE";
+
         try (Connection connection = DriverManager.getConnection(url, "sa", "")) {
             assertThat(connection.isValid(5)).isTrue();
         }

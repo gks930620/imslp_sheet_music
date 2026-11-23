@@ -10,5 +10,8 @@ public enum RecommendationClearedReason {
     EDITION_DELETED,
 
     /** 추천 판본에서 파일을 뗌(02 §5-3). */
-    EDITION_FILE_REMOVED
+    EDITION_FILE_REMOVED,
+
+    /** 재선정(02 §13-9)이 연습용 기준 밖(자필 원고·독주 불가)인 추천을 내렸다. */
+    NOT_PRACTICE_READY
 }

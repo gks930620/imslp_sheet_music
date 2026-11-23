@@ -85,4 +85,102 @@ class HttpImslpClientFileRedirectTest {
     void nullOrBlank_isNotFileHostRedirect(String location) {
         assertThat(HttpImslpClient.isFileHostRedirect(location)).isFalse();
     }
+
+    /**
+     * 2026-11-23 실사고 — IMSLP 는 지역 미러로 튕긴다. 2026-09 의 {@code .imssp.org} 접미사 검사만으로는
+     * 파일 70개 중 <b>8개가 "봇 게이트" 로 오인</b>돼 실패했다(왈츠 A단조·어린이 차지·죽은 왕녀를 위한 파반느·
+     * 그노시엔느·엔터테이너·기쁨의 섬·소나티네 G장조·어린이 음악).
+     * 미러는 도메인도 다르고 경로도 {@code /files/} 가 아니라 {@code /linkhandler.php?path=/imglnks/...} 다.
+     */
+    @ParameterizedTest(name = "[{index}] {0} → 파일 호스트(true)")
+    @DisplayName("운영 로그 실측: 지역 미러(imslp.eu·petruccimusiclibrary.ca)도 파일 호스트다 — 따라가야 한다")
+    @ValueSource(strings = {
+            "https://imslp.eu/linkhandler.php?path=/imglnks/euimg/c/cf/IMSLP931514-PMLP5499-x.pdf",
+            "https://imslp.eu/linkhandler.php?path=/imglnks/euimg/d/d8/IMSLP152284-PMLP04523-y.pdf",
+            "https://petruccimusiclibrary.ca/linkhandler.php?path=/imglnks/caimg/7/7b/IMSLP925576-z.pdf",
+    })
+    void observedMirrorRedirects_areFileHostRedirects(String location) {
+        assertThat(HttpImslpClient.isFileHostRedirect(location)).isTrue();
+    }
+
+    @ParameterizedTest(name = "[{index}] {0} → 게이트(false)")
+    @DisplayName("미러를 허용해도 화이트리스트 밖 호스트·엉뚱한 경로는 막는다 — 리다이렉트 추적은 SSRF 면이다")
+    @ValueSource(strings = {
+            // 화이트리스트 밖 도메인. 경로 모양만 흄내도 따라가면 안 된다.
+            "https://evil.example.com/linkhandler.php?path=/imglnks/euimg/a/a1/IMSLP1.pdf",
+            "https://imslp.eu.evil.com/linkhandler.php?path=/imglnks/euimg/a/a1/IMSLP1.pdf",
+            "https://not-imslp.eu/linkhandler.php?path=/imglnks/euimg/a/a1/IMSLP1.pdf",
+            "https://evilpetruccimusiclibrary.ca/linkhandler.php?path=/imglnks/caimg/a/a1/x.pdf",
+            // 허용 호스트지만 파일 경로가 아니다 — 로그인·에러 페이지를 파일로 오인하면 안 된다.
+            "https://imslp.eu/index.php?title=Special:UserLogin",
+            "https://imslp.eu/linkhandler.php?path=/wiki/Main_Page",
+            "https://petruccimusiclibrary.ca/",
+    })
+    void mirrorWhitelistDoesNotOpenOtherHostsOrPaths(String location) {
+        assertThat(HttpImslpClient.isFileHostRedirect(location)).isFalse();
+    }
+
+    /**
+     * 미러의 {@code linkhandler.php} 는 <b>파일이 아니라 면책 동의 페이지</b>다(실측: HTTP 200, 약 2.9KB HTML,
+     * "I understand, continue" 링크 하나). 그 링크가 가리키는 실제 파일은 <b>같은 호스트의 {@code /files/} +
+     * 질의값 {@code path}</b> 다 — 즉 본가({@code s9.imslp.org/files/...})와 같은 모양이다.
+     * 그래서 <b>추가 요청 없이 문자열 변환만으로</b> 1홉 고정 설계를 지킨다.
+     */
+    @Test
+    @DisplayName("미러 linkhandler 주소는 같은 호스트의 /files/ 경로로 바꿔 쓴다 — 동의 페이지를 PDF 로 저장하지 않는다")
+    void mirrorLinkHandlerIsRewrittenToTheRealFilePath() {
+        assertThat(HttpImslpClient.toDirectFileUrl(
+                "https://imslp.eu/linkhandler.php?path=/imglnks/euimg/d/d8/IMSLP152284-PMLP04523-Prokofieff.pdf"))
+                .isEqualTo("https://imslp.eu/files/imglnks/euimg/d/d8/IMSLP152284-PMLP04523-Prokofieff.pdf");
+        assertThat(HttpImslpClient.toDirectFileUrl(
+                "https://petruccimusiclibrary.ca/linkhandler.php?path=/imglnks/caimg/7/7b/IMSLP925576-x.pdf"))
+                .isEqualTo("https://petruccimusiclibrary.ca/files/imglnks/caimg/7/7b/IMSLP925576-x.pdf");
+    }
+
+    @ParameterizedTest(name = "[{index}] {0} → 그대로")
+    @DisplayName("본가 파일 주소는 변환하지 않고 그대로 쓴다 (회귀)")
+    @ValueSource(strings = {
+            "https://s9.imslp.org/files/imglnks/usimg/a/a8/IMSLP00014-PMLP1458-x.pdf",
+            "https://ks15.imslp.org/files/imglnks/usimg/1/16/IMSLP926972-y.pdf",
+    })
+    void mainFileHostUrlsAreLeftAlone(String location) {
+        assertThat(HttpImslpClient.toDirectFileUrl(location)).isEqualTo(location);
+    }
+
+    /**
+     * 2026-11-23 실사고 — <b>HTTP 헤더는 규격(RFC 7230)상 ISO-8859-1 이라 자바가 그렇게 디코딩한다.</b>
+     * IMSLP 는 {@code Location} 에 UTF-8 바이트를 담아 보내므로, 비(非)ASCII 파일명이 글자 깨짐으로 들어온다:
+     * {@code ê}(UTF-8 {@code C3 AA}) → {@code Ã}+{@code ª}. 그 주소로 요청하면 IMSLP 가 404 를 준다.
+     * 프랑스·독일어 제목이 많은 저장소라 영향이 넓다(Rêverie·Clavierstück·Für Elise…).
+     */
+    @Test
+    @DisplayName("Location 헤더의 UTF-8 파일명을 되살린다 — 안 하면 비ASCII 제목이 전부 404 다")
+    void latin1DecodedHeaderIsRestoredToUtf8() {
+        assertThat(HttpImslpClient.decodeHeaderValue(
+                "https://s9.imslp.org/files/imglnks/usimg/9/94/IMSLP931482-PMLP2404-Debussy_RÃªverie_ZXH.pdf"))
+                .isEqualTo("https://s9.imslp.org/files/imglnks/usimg/9/94/IMSLP931482-PMLP2404-Debussy_Rêverie_ZXH.pdf");
+        assertThat(HttpImslpClient.decodeHeaderValue(
+                "https://s9.imslp.org/files/imglnks/usimg/1/10/IMSLP926971-PMLP14377-Beethoven_ClavierstÃ¼ck_FÃ¼rElise-WoO59.pdf"))
+                .isEqualTo("https://s9.imslp.org/files/imglnks/usimg/1/10/IMSLP926971-PMLP14377-Beethoven_Clavierstück_FürElise-WoO59.pdf");
+    }
+
+    @ParameterizedTest(name = "[{index}] {0} → 그대로")
+    @DisplayName("ASCII 전용 주소·퍼센트 인코딩된 주소는 건드리지 않는다 (회귀)")
+    @ValueSource(strings = {
+            "https://s9.imslp.org/files/imglnks/usimg/a/a8/IMSLP00014-PMLP1458-Beethoven.pdf",
+            "https://s9.imslp.org/files/imglnks/usimg/a/a8/IMSLP1-PMLP1-R%C3%AAverie.pdf",
+            "/friendlyredirect.html",
+    })
+    void asciiHeaderValuesAreUnchanged(String raw) {
+        assertThat(HttpImslpClient.decodeHeaderValue(raw)).isEqualTo(raw);
+    }
+
+    @Test
+    @DisplayName("UTF-8 로 해석할 수 없는 바이트열이면 원문을 그대로 쓴다 — 멋대로 깨뜨리지 않는다")
+    void invalidUtf8SequenceFallsBackToTheOriginal() {
+        // 0xFF 는 UTF-8 에서 어떤 위치에도 올 수 없는 바이트다.
+        String raw = "https://s9.imslp.org/files/aÿb.pdf";
+        assertThat(HttpImslpClient.decodeHeaderValue(raw)).isEqualTo(raw);
+        assertThat(HttpImslpClient.decodeHeaderValue(null)).isNull();
+    }
 }

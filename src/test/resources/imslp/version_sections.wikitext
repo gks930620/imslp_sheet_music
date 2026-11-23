@@ -1,0 +1,7 @@
+{{#fte:imslppage
+
+| *****WORK INFO*****
+
+|Work Title=Version Sections Test Piece
+|Instrumentation=piano
+| *****END OF TEMPLATE***** }}

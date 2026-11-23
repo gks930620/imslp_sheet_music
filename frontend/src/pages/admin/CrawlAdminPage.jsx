@@ -7,6 +7,7 @@ import { InlineAlert } from "../../components/common/InlineAlert.jsx";
 import { useApiResource } from "../../hooks/useApiResource.js";
 import { callApi } from "../../lib/http.js";
 import { formatCrawlJobStatus, formatElapsedTime, formatEstimatedTime, formatShortDateTime } from "../../lib/format.js";
+import { SECTIONS } from "../../lib/sections.js";
 
 const URL_LABEL = "IMSLP 작품 페이지 주소를 한 줄에 하나씩 붙여넣어 주세요";
 const URL_PLACEHOLDER = "https://imslp.org/wiki/Piano_Sonata_No.14,_Op.27_No.2_(Beethoven,_Ludwig_van)";
@@ -21,6 +22,7 @@ export function CrawlAdminPage() {
   const navigate = useNavigate();
   const [text, setText] = useState("");
   const [fetchFiles, setFetchFiles] = useState(true);
+  const [section, setSection] = useState("PIANO");
   const [check, setCheck] = useState(null);
   const [refreshSeqs, setRefreshSeqs] = useState([]);
   const [stale, setStale] = useState(false);
@@ -89,7 +91,7 @@ export function CrawlAdminPage() {
       const result = await callApi("/api/admin/crawl/jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items, fetchFiles }),
+        body: JSON.stringify({ items, fetchFiles, section }),
       });
       navigate(`/admin/crawl/${result.data.id}`);
     } catch (error) {
@@ -148,6 +150,25 @@ export function CrawlAdminPage() {
         </label>
         <p className="form-help">
           끄면 판본 정보만 가져오고 PDF는 받지 않아요 — 나중에 판본별 &apos;파일 받아오기&apos;로 받을 수 있어요
+        </p>
+
+        <fieldset className="form-group">
+          <legend className="form-label">수집 대상 구분</legend>
+          {SECTIONS.filter((item) => item.code !== "ORCHESTRA").map((item) => (
+            <label key={item.code} className="radio-item">
+              <input
+                type="radio"
+                name="section"
+                value={item.code}
+                checked={section === item.code}
+                onChange={() => setSection(item.code)}
+              />
+              <span>{item.label}</span>
+            </label>
+          ))}
+        </fieldset>
+        <p className="form-help">
+          고른 구분과 실제 편성이 안 맞으면 자동으로 숨겨져요 — 곡 관리에서 확인 후 구분을 다시 지정할 수 있어요
         </p>
 
         {checkError ? <InlineAlert variant="danger">{checkError}</InlineAlert> : null}

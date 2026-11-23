@@ -11,6 +11,8 @@ import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -47,6 +49,11 @@ public class HttpImslpClient implements ImslpClient {
 
     private static final String SITE = "https://imslp.org";
     private static final String COOKIES = "redirectPassed=1; imslpdisclaimeraccepted=yes";
+    /**
+     * IMSLP 지역 미러 파일 호스트 (2026-11-23 운영 로그 실측) — {@link #isFileHostRedirect} 화이트리스트.
+     * <b>실제로 본 도메인만 넣는다.</b> 리다이렉트 추적은 SSRF 면이라 추측으로 넓히지 않는다.
+     */
+    private static final List<String> FILE_MIRROR_DOMAINS = List.of("imslp.eu", "petruccimusiclibrary.ca");
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
     private static final Duration READ_TIMEOUT = Duration.ofSeconds(60);
     private static final Duration FILE_TIMEOUT = Duration.ofSeconds(300);
@@ -115,11 +122,13 @@ public class HttpImslpClient implements ImslpClient {
             throw new ImslpPageNotFoundException(imslpFileId);
         }
         if (isRedirectStatus(status)) {
-            String location = response.headers().firstValue("location").orElse(null);
+            // 헤더는 ISO-8859-1 로 디코딩돼 들어온다 — UTF-8 파일명을 되살린 뒤에 판별·사용한다.
+            String location = decodeHeaderValue(response.headers().firstValue("location").orElse(null));
             if (isFileHostRedirect(location)) {
                 // 대기 페이지를 생략한 정상 파일 리다이렉트 — HTML 파싱도, Location 재요청도 하지 않는다.
                 // 실제 파일 GET 은 downloadResolvedFile() 이 1회만 한다(무한 루프 방지, 1홉 고정 설계).
-                return ImslpFileLocation.builder().imslpFileId(imslpFileId).fileUrl(location).build();
+                return ImslpFileLocation.builder().imslpFileId(imslpFileId)
+                        .fileUrl(toDirectFileUrl(location)).build();
             }
             logGateRedirect(status, url, response);
             throw new ImslpUnavailableException("리다이렉트로 막혔습니다(" + status + "): " + url);
@@ -250,7 +259,7 @@ public class HttpImslpClient implements ImslpClient {
      * GET 은 기존처럼 {@code downloadResolvedFile()} 이 1회만 한다). {@code false} 면 경고 로그를 남기고
      * {@code ImslpUnavailableException}.
      *
-     * <p>판별 규칙(근거: 운영 로그 + {@code docs/설계/00_IMSLP_수집_조사.md} §2-1 실측):
+     * <p>판별 규칙(근거: 운영 로그 + {@code docs/작업자_문서/설계/00_IMSLP_수집_조사.md} §2-1 실측):
      * <ul>
      *   <li>{@code Location} 이 {@code http}/{@code https} 절대 URL 이고,</li>
      *   <li>호스트가 {@code imslp.org} 의 서브도메인이다 — 바로 그 {@code imslp.org} 본체는 <b>제외</b>
@@ -260,8 +269,19 @@ public class HttpImslpClient implements ImslpClient {
      *       {@code evil-imslp.org}·{@code s9.imslp.org.evil.com} 같은 위조 호스트는 걸리지 않아야 한다),</li>
      *   <li>경로가 {@code /files/} 로 시작한다(문서화된 파일 URL 패턴 {@code /files/imglnks/usimg/...}).</li>
      * </ul>
-     * 셋 다 만족해야 {@code true}. 그 밖(상대경로 {@code /friendlyredirect.html} 류, 다른 도메인, 본체
-     * {@code imslp.org}, {@code /files/} 가 아닌 경로, null/빈 문자열, 파싱 불가 문자열)은 {@code false}.
+     *
+     * <p><b>2026-11-23 보강 — 위 규칙만으로는 부족했다.</b> 파일 70개를 받던 중 <b>8개가 "봇 게이트" 로
+     * 오인</b>돼 실패했다. 원인은 IMSLP 가 <b>지역 미러</b>로 튕기는 것이고, 미러는 도메인도 경로도 다르다:
+     * <pre>
+     * https://imslp.eu/linkhandler.php?path=/imglnks/euimg/c/cf/IMSLP931514-...
+     * https://petruccimusiclibrary.ca/linkhandler.php?path=/imglnks/caimg/7/7b/IMSLP925576-...
+     * </pre>
+     * 그래서 <b>호스트별로 파일 경로 모양을 따로</b> 본다. 미러 도메인은 <b>실측으로 확인한 둘만</b>
+     * 화이트리스트에 넣는다 — 리다이렉트를 아무 호스트로나 따라가는 것은 그 자체로 SSRF 다. 모르는 미러가
+     * 또 나오면 위 경고 로그({@code location:})에 찍히니 그때 근거를 보고 추가한다(추측으로 넓히지 않는다).
+     *
+     * <p>어느 경우든 <b>경로 검사는 유지</b>한다 — 허용 호스트의 로그인·에러 페이지를 파일로 오인하면
+     * 쓰레기를 PDF 로 저장한다.
      */
     static boolean isFileHostRedirect(String location) {
         if (location == null || location.isBlank()) {
@@ -281,11 +301,90 @@ public class HttpImslpClient implements ImslpClient {
         if (host == null) {
             return false;
         }
-        if (!host.toLowerCase(Locale.ROOT).endsWith(".imslp.org")) {
-            return false;
+        String lowerHost = host.toLowerCase(Locale.ROOT);
+        String path = uri.getPath() == null ? "" : uri.getPath();
+        // 본가 파일 호스트: 서브도메인만(s9·ks15·vmirror…), 경로는 /files/.
+        if (lowerHost.endsWith(".imslp.org")) {
+            return path.startsWith("/files/");
         }
-        String path = uri.getPath();
-        return path != null && path.startsWith("/files/");
+        // 지역 미러: 실측 도메인 2개(+그 서브도메인), 경로는 linkhandler.php?path=/imglnks/.
+        for (String mirror : FILE_MIRROR_DOMAINS) {
+            if (lowerHost.equals(mirror) || lowerHost.endsWith("." + mirror)) {
+                return path.equals("/linkhandler.php") && isImageLinksQuery(uri.getQuery());
+            }
+        }
+        return false;
+    }
+
+    /** 미러가 넘기는 실제 파일 경로는 질의 문자열 안에 있다 — {@code ?path=/imglnks/...} 가 아니면 파일이 아니다. */
+    private static boolean isImageLinksQuery(String query) {
+        return query != null && query.toLowerCase(Locale.ROOT).contains("path=/imglnks/");
+    }
+
+    /**
+     * 파일 호스트 {@code Location} 을 <b>실제 파일 주소</b>로 바꾼다 (2026-11-23).
+     *
+     * <p>본가({@code *.imslp.org/files/...})는 그 자체가 파일이라 그대로 돌려준다.
+     * <b>미러의 {@code linkhandler.php} 는 파일이 아니라 면책 동의 페이지다</b> — 실측으로 HTTP 200 에
+     * 2.9KB HTML 이 오고, 그걸 그대로 저장하려 하면 {@code PDF 파일이 아닙니다} 로 실패한다(파일 7개가 그랬다).
+     * 그 페이지의 "I understand, continue" 링크가 가리키는 실제 파일은 <b>같은 호스트의
+     * {@code /files/} + 질의값 {@code path}</b> 이고, 이는 본가와 똑같은 모양이다.
+     * 그래서 <b>동의 페이지를 받아 파싱하지 않고 주소만 바꾼다</b> — IMSLP 에 요청을 더 보내지 않고
+     * 1홉 고정 설계도 그대로 지킨다.
+     */
+    static String toDirectFileUrl(String location) {
+        URI uri;
+        try {
+            uri = URI.create(location);
+        } catch (IllegalArgumentException e) {
+            return location;
+        }
+        if (!"/linkhandler.php".equals(uri.getPath())) {
+            return location;
+        }
+        String path = imageLinksPath(uri.getQuery());
+        if (path == null) {
+            return location;
+        }
+        return uri.getScheme() + "://" + uri.getHost() + "/files" + path;
+    }
+
+    /**
+     * HTTP 헤더 값을 UTF-8 로 되살린다 (2026-11-23 실사고).
+     *
+     * <p><b>헤더는 규격(RFC 7230)상 ISO-8859-1 이라 자바 {@code HttpClient} 가 그렇게 디코딩한다.</b>
+     * 그런데 IMSLP 는 {@code Location} 에 UTF-8 바이트를 그대로 담아 보낸다 — 그래서 비(非)ASCII 파일명이
+     * 글자 깨짐으로 들어온다: {@code ê}(UTF-8 {@code C3 AA}) → {@code Ã}+{@code ª}. 그 주소로 요청하면
+     * 자바가 그 두 글자를 다시 UTF-8 로 인코딩해 보내므로 IMSLP 가 <b>404</b> 를 준다
+     * (실제로 {@code Rêverie}·{@code Clavierstück} 두 곡이 그렇게 실패했다 — 프랑스·독일어 제목이 많아 영향이 넓다).
+     *
+     * <p>ASCII 전용 값은 왕복이 항등이라 그대로다. <b>UTF-8 로 해석할 수 없는 바이트열이면 원문을 돌려준다</b> —
+     * 진짜 Latin-1 을 보내는 서버를 만났을 때 우리가 멋대로 깨뜨리지 않기 위해서다.
+     */
+    static String decodeHeaderValue(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        try {
+            return StandardCharsets.UTF_8.newDecoder()
+                    .decode(ByteBuffer.wrap(raw.getBytes(StandardCharsets.ISO_8859_1)))
+                    .toString();
+        } catch (CharacterCodingException e) {
+            return raw;
+        }
+    }
+
+    /** {@code path=/imglnks/...} 의 값만 뽑는다. 다른 질의 파라미터가 섞여 있어도 그 하나만 본다. */
+    private static String imageLinksPath(String query) {
+        if (query == null) {
+            return null;
+        }
+        for (String part : query.split("&")) {
+            if (part.regionMatches(true, 0, "path=/imglnks/", 0, "path=/imglnks/".length())) {
+                return part.substring("path=".length());
+            }
+        }
+        return null;
     }
 
     private HttpRequest request(String url, Duration timeout) {

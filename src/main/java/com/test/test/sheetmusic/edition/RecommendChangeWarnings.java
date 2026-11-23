@@ -12,7 +12,7 @@ import java.util.List;
  * 판본 하나만으로 답할 수 없다(호출자가 그 값들을 <b>바뀌기 전</b> 상태로 넘겨야 한다).
  *
  * <p>고정 순서: {@code WORK_BECOMES_CLOSED → HAS_DOWNLOAD_HISTORY → NOT_DOWNLOADABLE → PARTS → ARRANGEMENT
- * → PARTIAL_SCOPE}(선언 순서 = 응답 순서). {@code PARTS}·{@code ARRANGEMENT} 는 {@code kind} 가 하나뿐이라
+ * → PARTIAL_SCOPE → MANUSCRIPT}(선언 순서 = 응답 순서). {@code PARTS}·{@code ARRANGEMENT} 는 {@code kind} 가 하나뿐이라
  * 동시에 성립할 수 없다.
  */
 public final class RecommendChangeWarnings {
@@ -46,6 +46,9 @@ public final class RecommendChangeWarnings {
         }
         if (target.getScope() == EditionScope.MOVEMENT) {
             warnings.add(RecommendWarning.PARTIAL_SCOPE);
+        }
+        if (PracticeRanking.tierOf(target) == PracticeTier.MANUSCRIPT) {
+            warnings.add(RecommendWarning.MANUSCRIPT);
         }
         return warnings;
     }

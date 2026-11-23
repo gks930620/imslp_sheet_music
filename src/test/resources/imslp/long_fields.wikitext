@@ -1,0 +1,18 @@
+{{#fte:imslppage
+
+| *****FILES***** =
+====Complete====
+{{#fte:imslpfile
+|File Name 1=Long_Fields_Test.pdf
+|File Description 1=Complete Score
+|Scanner=Unknown
+|Uploader=[[User:Tester|Tester]]
+|Date Submitted=2020/1/1
+|Copyright=Public Domain
+}}
+
+| *****WORK INFO*****
+
+|Work Title=Long Fields Test Piece
+|Instrumentation=piano
+| *****END OF TEMPLATE***** }}

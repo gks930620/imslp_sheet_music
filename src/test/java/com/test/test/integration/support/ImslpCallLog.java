@@ -61,7 +61,8 @@ public class ImslpCallLog {
 
     /**
      * 파일 관련 이벤트만 남긴 순서 —
-     * {@code ["RESOLVE:32718", "FILE_WAIT", "DOWNLOAD:32718", "RESOLVE:00014", "FILE_WAIT", "DOWNLOAD:00014"]} 형태여야 한다.
+     * {@code ["RESOLVE:926972", "FILE_WAIT", "DOWNLOAD:926972", "RESOLVE:32718", "FILE_WAIT", "DOWNLOAD:32718"]} 형태여야 한다
+     * (월광 픽스처가 받는 파일 2개 — 02 §13-7).
      */
     public List<String> fileEvents() {
         List<String> filtered = new ArrayList<>();

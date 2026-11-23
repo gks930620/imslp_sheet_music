@@ -9,6 +9,7 @@ import { EditionListSection } from "../../components/sheetmusic/admin/EditionLis
 import { useApiResource } from "../../hooks/useApiResource.js";
 import { useComposerOptions } from "../../hooks/useComposerOptions.js";
 import { callApi } from "../../lib/http.js";
+import { SECTIONS } from "../../lib/sections.js";
 
 const SKELETON_ROWS = [0, 1, 2, 3, 4, 5, 6, 7];
 
@@ -23,6 +24,7 @@ const EMPTY_FORM = {
   collectionGuide: "",
   imslpUrl: "",
   hidden: false,
+  section: "PIANO",
 };
 
 const LEVELS = [
@@ -66,6 +68,7 @@ function formFromDetail(detail) {
     collectionGuide: detail.collectionGuide ?? "",
     imslpUrl: detail.imslpUrl ?? "",
     hidden: Boolean(detail.hidden),
+    section: detail.section ?? "PIANO",
   };
 }
 
@@ -206,6 +209,7 @@ export function WorkFormPage() {
     collectionGuide: form.collectionGuide.trim() || null,
     imslpUrl: form.imslpUrl.trim() || null,
     hidden: form.hidden,
+    section: form.section,
     ...overrides,
   });
 
@@ -571,6 +575,22 @@ export function WorkFormPage() {
                 onChange={(event) => setField("imslpUrl", event.target.value)}
               />
             </div>
+
+            <fieldset className="form-group">
+              <legend className="form-label">악기 구분</legend>
+              {SECTIONS.filter((section) => section.code !== "ORCHESTRA").map((section) => (
+                <label key={section.code} className="radio-item">
+                  <input
+                    type="radio"
+                    name="section"
+                    value={section.code}
+                    checked={form.section === section.code}
+                    onChange={() => setField("section", section.code)}
+                  />
+                  <span>{section.label}</span>
+                </label>
+              ))}
+            </fieldset>
 
             <fieldset className="form-group">
               <legend className="form-label">사용자 화면 노출</legend>

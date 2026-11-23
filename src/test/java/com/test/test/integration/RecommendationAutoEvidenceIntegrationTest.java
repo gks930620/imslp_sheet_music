@@ -49,7 +49,7 @@ class RecommendationAutoEvidenceIntegrationTest extends AdminApiTestSupport {
         assertThat(current.path("previousEdition").isNull()).isTrue();
 
         JsonNode auto = current.path("auto");
-        assertThat(auto.path("rule").asText()).isEqualTo("MOST_IMSLP_DOWNLOADS");
+        assertThat(auto.path("rule").asText()).isEqualTo("PRACTICE_TIER");
         assertThat(auto.path("imslpDownloadCount").asInt()).isEqualTo(1204);
         assertThat(auto.path("candidateCount").asInt()).isEqualTo(3);
         assertThat(auto.path("rank").asInt()).isEqualTo(1);

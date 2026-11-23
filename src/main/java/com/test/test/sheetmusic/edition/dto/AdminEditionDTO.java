@@ -30,6 +30,8 @@ public class AdminEditionDTO extends EditionDTO {
     private String imslpDescription;
     private LicenseCode imslpLicenseCode;
     private Integer imslpDownloadCount;
+    private String imslpImageType;
+    private boolean nonSolo;
     private Long pdfFileId;
     private Long previewFileId;
     private String copyrightNote;

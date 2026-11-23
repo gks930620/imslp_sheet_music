@@ -51,6 +51,9 @@ class DownloadMetaReader {
         if (work.isHidden()) {
             throw EntityNotFoundException.of("판본", editionId);
         }
+        if (edition.isNonSolo()) {
+            throw EntityNotFoundException.of("판본", editionId);   // 주소를 아는 사람에게도 닫는다 (02 §13-4)
+        }
         if (edition.getPdfFileId() == null) {
             throw new EntityNotFoundException("파일이 없는 판본이에요");
         }

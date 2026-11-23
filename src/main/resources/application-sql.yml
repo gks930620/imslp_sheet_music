@@ -1,0 +1,14 @@
+# SQL 로그를 "필요할 때만" 켜는 프로파일. 기본 기동에서는 꺼져 있다.
+# 사용: SPRING_PROFILES_ACTIVE=sql (또는 --spring.profiles.active=sql)
+#  - 로그가 급격히 커진다(수집 중 하루치 수백 MB). 디버깅이 끝나면 끄고, 켠 채로 수집을 돌리지 않는다.
+#  - 바인드 파라미터에 개인정보·토큰이 찍힐 수 있으므로 prod 에서 켜지 않는다 (logback-spring.xml prod 블록 참고).
+spring:
+  jpa:
+    properties:
+      hibernate:
+        format_sql: true
+
+logging:
+  level:
+    org.hibernate.SQL: debug
+    org.hibernate.orm.jdbc.bind: trace   # Hibernate 6 의 바인드 파라미터 로거 (옛 org.hibernate.type.descriptor.sql 은 5.x 이름)

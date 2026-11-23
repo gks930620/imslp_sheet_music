@@ -1,0 +1,28 @@
+{{#fte:imslppage
+
+| *****AUDIO***** =
+| *****FILES***** =
+====Complete====
+{{#fte:imslpfile
+|File Name 1=Testcomposer_-_Violin_Sonata_No.1.pdf
+|File Description 1=Complete Score
+|Image Type=Normal Scan
+|Scanner=Unknown
+|Uploader=[[User:Fakescanner|Fakescanner]]
+|Date Submitted=2010/1/1
+|Publisher Information={{P|Fake|Fake Verlag|Leipzig||1890|F.V. 1|}}
+|Copyright=Public Domain
+|Misc. Notes=
+}}
+
+| *****WORK INFO*****
+
+|Work Title=Violin Sonata No.1
+|Opus/Catalogue Number=Op.1
+|Key=
+|Number of Movements/Sections=3 movements
+|Year/Date of Composition=1890
+|Piece Style=Romantic
+|Instrumentation=violin, piano
+|Tags=violin sonata
+| *****END OF TEMPLATE***** }}

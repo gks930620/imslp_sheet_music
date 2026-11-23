@@ -112,5 +112,5 @@ INSERT INTO user_roles (user_id, role) VALUES
 (109,'USER'),
 (110,'USER'),
 (111,'USER'),
--- 로컬·테스트용 관리자: gks930620(id 3) 에 ADMIN 역할 추가 (docs/설계/01_ERD.md §5). 운영은 DB 에서 직접 1회 부여.
+-- 로컬·테스트용 관리자: gks930620(id 3) 에 ADMIN 역할 추가 (docs/작업자_문서/설계/01_ERD.md §5). 운영은 DB 에서 직접 1회 부여.
 (3,'ADMIN');

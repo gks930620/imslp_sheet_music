@@ -36,7 +36,7 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-websocket'
 	implementation 'org.springframework.boot:spring-boot-starter-validation'  // Validation 추가
 
-	// IMSLP 작품 페이지 HTML 파싱 (docs/설계/03_기술결정.md §1)
+	// IMSLP 작품 페이지 HTML 파싱 (docs/작업자_문서/설계/03_기술결정.md §1)
 	implementation 'org.jsoup:jsoup:1.21.1'
 	// PDF 쪽수·첫 페이지 미리보기 PNG (03 §2)
 	implementation 'org.apache.pdfbox:pdfbox:3.0.5'
