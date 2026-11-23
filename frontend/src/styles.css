@@ -1469,7 +1469,7 @@ a {
 }
 
 /* =====================================================================
-   쉬운악보 화면 (docs/작업자_문서/화면정의 00~07). 모바일 우선 — 넓어질 때만 min-width 로 덧붙인다.
+   쉬운악보 화면 (작업자_문서/화면정의 00~07). 모바일 우선 — 넓어질 때만 min-width 로 덧붙인다.
    색·크기는 전부 styles/tokens.css 의 변수를 쓴다.
    ===================================================================== */
 
@@ -4275,4 +4275,147 @@ a {
     width: auto;
     min-width: 160px;
   }
+}
+
+/* 00 §3-4-1 판본 성격 배지 */
+.nature-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--badge-height-sm);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  border: 1px solid var(--color-border);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.nature-badge .material-icons {
+  font-size: var(--icon-size-sm);
+}
+
+.nature-badge-modern { background-color: var(--badge-nature-modern-bg); color: var(--badge-nature-modern-text); border-color: var(--badge-nature-modern-border); }
+.nature-badge-printed { background-color: var(--badge-nature-printed-bg); color: var(--badge-nature-printed-text); border-color: var(--badge-nature-printed-border); }
+.nature-badge-manuscript { background-color: var(--badge-nature-manuscript-bg); color: var(--badge-nature-manuscript-text); border-color: var(--badge-nature-manuscript-border); }
+
+.manuscript-note {
+  font-size: var(--font-size-sm);
+  color: var(--badge-nature-manuscript-text);
+}
+
+/* 10_관리자_연습용_재선정.md — 재선정 화면 */
+.stat-card-wide { grid-column: span 2; }
+
+.reselect-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.step-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-size-lg);
+  height: var(--icon-size-lg);
+  margin-right: var(--space-2);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-primary-light);
+  color: var(--color-primary);
+  font-size: var(--font-size-md);
+}
+
+.step-number-done {
+  background-color: var(--color-success-bg);
+  color: var(--color-success);
+}
+
+.file-fetch-panel,
+.reselect-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.file-fetch-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.file-fetch-progress-state,
+.file-fetch-progress-remaining {
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-medium);
+}
+
+.file-plan-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.file-plan-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-size-sm);
+}
+
+.file-plan-status .material-icons { font-size: var(--icon-size-sm); }
+.file-plan-status-muted { color: var(--color-text-muted); }
+.file-plan-status-info { color: var(--color-info); }
+.file-plan-status-danger { color: var(--color-danger); }
+
+.reselect-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-3);
+  align-items: start;
+  min-height: var(--touch-target);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.reselect-row-checked { background-color: var(--color-primary-light); }
+.reselect-row-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.reselect-row-sides { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-2); }
+.reselect-side { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--font-size-sm); }
+.reselect-side-label { font-size: var(--font-size-xs); color: var(--color-text-muted); }
+.reselect-side-clear { color: var(--color-danger); font-size: var(--font-size-md); }
+.reselect-select-all { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--color-border); }
+
+.reselect-chip {
+  display: inline-flex;
+  align-items: center;
+  height: var(--badge-height-sm);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-xs);
+  background-color: var(--color-info-bg);
+  color: var(--color-info);
+}
+
+.reselect-chip-success { background-color: var(--color-success-bg); color: var(--color-success); }
+
+.reselect-apply-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background-color: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+}
+
+.reselect-last-batch {
+  padding: var(--space-3) var(--space-4);
+  border-left: 3px solid var(--color-info);
+  background-color: var(--color-surface);
 }

@@ -1,7 +1,7 @@
 /* =====================================================================
    쉬운악보 — 디자인 토큰 (단일 기준)
    ---------------------------------------------------------------------
-   - 작성: designer (2026-09-05). 기준 문서: docs/작업자_문서/화면정의/00_공통_레이아웃_토큰.md
+   - 작성: designer (2026-09-05). 기준 문서: 작업자_문서/화면정의/00_공통_레이아웃_토큰.md
    - 이 파일은 "값의 이름"만 정의한다. 컴포넌트 스타일은 styles.css 에서
      이 변수를 참조해 작성한다 (색·크기 하드코딩 금지).
    - 기존 styles.css 가 쓰던 실제 값을 그대로 옮겼으므로, 변수로 바꿔도
@@ -80,7 +80,7 @@
   --color-disabled-text: #ffffff;
 
   /* ------------------------------------------------------------------
-     5. 색 — 한국 기준 저작권 뱃지 3종 (docs/사용자_문서/기획/02 기준: 초록/회색/노랑)
+     5. 색 — 한국 기준 저작권 뱃지 3종 (사용자_문서/기획/02 기준: 초록/회색/노랑)
         판본 하나에 반드시 하나. FREE 만 다운로드가 열린다.
      ------------------------------------------------------------------ */
   --badge-free-bg: var(--color-success-bg);
@@ -99,6 +99,20 @@
   --badge-preparing-bg: #eceff1;
   --badge-preparing-text: #455a64;
   --badge-preparing-border: #b0bec5;
+
+  /* 판본 성격 배지 3종 (2026-11-24, 기획 07 §1-4 · 화면정의 00 §3-4-1).
+     글자(현대 조판 / 인쇄본 / 자필 원고)가 뜻을 담고, 색은 보조다.
+     저작권 뱃지(초록·회색·노랑)·난이도 칩과 색상 계열이 겹치지 않게
+     보라 / 중립 회색 / 양피지 갈색으로 뗀다. */
+  --badge-nature-modern-bg: var(--color-primary-light);
+  --badge-nature-modern-text: var(--color-primary-dark);
+  --badge-nature-modern-border: #d1c4e9;
+  --badge-nature-printed-bg: var(--color-surface-muted);
+  --badge-nature-printed-text: var(--color-text-secondary);
+  --badge-nature-printed-border: var(--color-border);
+  --badge-nature-manuscript-bg: #efebe9;
+  --badge-nature-manuscript-text: #5d4037;
+  --badge-nature-manuscript-border: #bcaaa4;
 
   /* 관리자 전용 표시 */
   --badge-admin-needs-work-bg: var(--color-danger-bg);   /* 보완 필요 */
@@ -213,6 +227,7 @@
   --thumb-width-row: 40px;             /* 다른 판본 행 */
   --thumb-width-hero: 240px;           /* 추천 판본 카드 (데스크톱) */
   --progress-height: 8px;
+  --badge-height-sm: 20px;             /* 판본 성격 배지 (저작권 뱃지 24px 보다 한 단계 작게) */
 
   /* ------------------------------------------------------------------
      12. 모션 / 층

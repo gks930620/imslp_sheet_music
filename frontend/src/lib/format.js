@@ -305,6 +305,7 @@ export const RECOMMEND_WARNING_ORDER = [
   "PARTS",
   "ARRANGEMENT",
   "PARTIAL_SCOPE",
+  "MANUSCRIPT",
 ];
 
 /** 경고 묶음 — `바뀌면 생기는 일`(변경의 결과) / `이 판본은 이런 판본이에요`(판본의 성질) */
@@ -313,7 +314,7 @@ export const RECOMMEND_WARNING_GROUPS = [
   {
     key: "EDITION",
     title: "이 판본은 이런 판본이에요",
-    codes: ["NOT_DOWNLOADABLE", "PARTS", "ARRANGEMENT", "PARTIAL_SCOPE"],
+    codes: ["NOT_DOWNLOADABLE", "PARTS", "ARRANGEMENT", "PARTIAL_SCOPE", "MANUSCRIPT"],
   },
 ];
 
@@ -343,6 +344,7 @@ export function formatRecommendWarning(code, edition) {
   if (code === "PARTS") return "이 판본은 한 악기 파트만 담고 있어요 — 피아노 독주곡에는 맞지 않을 수 있어요";
   if (code === "ARRANGEMENT") return "이 판본은 편곡이에요 — 사용자가 원곡 악보를 기대하고 받을 수 있어요";
   if (code === "PARTIAL_SCOPE") return `이 판본은 ${movementScope(edition)} 들어 있어요 — 곡 전체가 아니에요`;
+  if (code === "MANUSCRIPT") return "이 판본은 작곡가가 손으로 쓴 원고예요 — 초보자가 읽기 어려워요";
   return "";
 }
 
@@ -356,6 +358,7 @@ export function formatRecommendWarningHelp(code, edition) {
     return `곡 상세의 'PDF 받기'가 사라지고 상태가 '${label}'이 돼요`;
   }
   if (code === "NOT_DOWNLOADABLE") return "판정을 '자유 이용 가능'으로 바꾸면 열려요";
+  if (code === "MANUSCRIPT") return "자필 원고예요 — 이 곡의 읽을 수 있는 악보가 이것뿐일 때만 고르세요";
   return "";
 }
 
@@ -403,17 +406,49 @@ export function formatRecommendReason(code) {
 const CLEARED_REASON_LABELS = {
   EDITION_DELETED: "추천을 뺐어요 — 판본 삭제",
   EDITION_FILE_REMOVED: "추천을 뺐어요 — 추천 판본에서 파일을 뗐어요",
+  NOT_PRACTICE_READY: "추천을 뺐어요 — 연습용 기준에 맞지 않아요",
 };
 
 export function formatClearedReason(reason) {
   return CLEARED_REASON_LABELS[reason] ?? "추천을 뺐어요";
 }
 
-/** 자동 지정 규칙 한 줄(02 §4-7-2 `auto.rule`) */
-export function formatAutoRule(rule) {
+/** 재선정을 되돌린 줄의 `auto.rule` — 후보 수·순위가 없다(null) */
+export const PRACTICE_TIER_UNDO = "PRACTICE_TIER_UNDO";
+
+/**
+ * 자동 지정 규칙 한 줄(02 §4-7-2 `auto.rule`).
+ * 옛 `MOST_IMSLP_DOWNLOADS` 는 옛 문구 그대로 둔다. `hasPrevious` 는 앞 추천이 있었는지(재지정 여부).
+ */
+export function formatAutoRule(rule, hasPrevious = false) {
   if (rule === "MOST_IMSLP_DOWNLOADS") return "전체 악보 · 전곡 · 파일 있는 판본 중 IMSLP 다운로드가 가장 많은 것";
+  if (rule === "PRACTICE_TIER") {
+    return `${hasPrevious ? "자동 재지정" : "자동 지정"} — 연습용 기준: 현대 조판 > 편집자가 교정한 인쇄본 > 편집자 없는 인쇄본 > 옛 판본 순`;
+  }
+  if (rule === PRACTICE_TIER_UNDO) return "예전 추천으로 돌아왔어요";
   return "";
 }
+
+const IMAGE_TYPE_LABELS = {
+  "Normal Scan": "스캔 (Normal Scan)",
+  Typeset: "컴퓨터 조판 (Typeset)",
+  "Manuscript Scan": "원고 스캔 (Manuscript Scan)",
+};
+
+/** IMSLP 이미지 종류 — 번역하되 원문을 괄호로 남긴다. 모르는 값은 원문, 없으면 `–` */
+export function formatImslpImageType(value) {
+  if (!value) return "–";
+  return IMAGE_TYPE_LABELS[value] ?? value;
+}
+
+const NATURE_LABELS = { MODERN: "현대 조판", PRINTED: "인쇄본", MANUSCRIPT: "자필 원고" };
+
+/** 판본 성격 배지 문구 — 모르는 값·null 은 빈 문자열(배지를 그리지 않는다) */
+export function formatEditionNature(nature) {
+  return NATURE_LABELS[nature] ?? "";
+}
+
+export const MANUSCRIPT_NOTE = "작곡가가 직접 쓴 원고예요 — 연습용이 아니라 원본을 볼 때 좋아요";
 
 /**
  * 자동 지정의 "그때 그 값" 한 줄(화면정의 06 A-1 셋째 줄 — 세 갈래).
@@ -423,6 +458,7 @@ export function formatAutoRule(rule) {
  */
 export function formatAutoEvidence(auto) {
   if (!auto) return "";
+  if (auto.rule === PRACTICE_TIER_UNDO) return "";
   const count = auto.imslpDownloadCount;
   if (auto.candidateCount === 1) {
     const tail = count === null || count === undefined ? "" : ` (IMSLP 다운로드 ${formatCount(count)}회)`;
@@ -432,7 +468,8 @@ export function formatAutoEvidence(auto) {
     count === null || count === undefined
       ? "IMSLP 다운로드 수가 적혀 있지 않은 판본이에요"
       : `IMSLP 다운로드 ${formatCount(count)}회`;
-  return `${head} · 후보 ${formatCount(auto.candidateCount)}개 중 ${auto.rank}위`;
+  const tier = auto.rule === "PRACTICE_TIER" ? " (같은 단계 안에서만 비교해요)" : "";
+  return `${head} · 후보 ${formatCount(auto.candidateCount)}개 중 ${auto.rank}위${tier}`;
 }
 
 /** 판본 스냅샷 한 줄 `{출판사} / {편집자} / {연도}` — 없는 값은 `–`(02 §4-7-2 RecommendationEditionRefDTO) */
@@ -450,7 +487,7 @@ export function formatEditionSnapshot(ref) {
 /** 이력·근거 줄의 "누가" — 닉네임이 비면 `관리자`(로그인 아이디로 떨어지지 않는다, 화면정의 06 A-1) */
 export function formatDecidedBy(log) {
   if (!log) return "";
-  if (log.source === "AUTO") return "자동";
+  if (log.source === "AUTO") return log.auto?.rule === PRACTICE_TIER_UNDO ? "되돌림" : "자동";
   return log.decidedByNickname ? `${log.decidedByNickname} 님` : "관리자";
 }
 
@@ -461,6 +498,9 @@ export function formatDecidedBy(log) {
  */
 export function formatAssignedByLine(current) {
   if (!current) return "";
-  if (current.source === "AUTO") return "자동으로 골랐어요";
+  if (current.source === "AUTO") {
+    if (current.auto?.rule === PRACTICE_TIER_UNDO) return "연습용 기준으로 바꿨던 것을 되돌렸어요";
+    return current.auto?.rule === "PRACTICE_TIER" && current.previousEdition ? "자동으로 다시 골랐어요" : "자동으로 골랐어요";
+  }
   return current.decidedByNickname ? `${current.decidedByNickname} 님이 골랐어요` : "관리자가 골랐어요";
 }

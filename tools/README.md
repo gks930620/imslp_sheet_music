@@ -11,7 +11,7 @@ java -cp "$H2;/tmp/tools" -Ddb=<DB경로> -Dout=data-local.sql Dump
 
 | 파일 | 무엇 | 언제 |
 |---|---|---|
-| `Dump.java` | 로컬 H2 → `data-local.sql`(INSERT 전용, 컬럼명 명시, 토큰 테이블 제외) | 수집 후 덤프 갱신 — `docs/작업자_문서/런북_로컬데이터_덤프.md` |
+| `Dump.java` | 로컬 H2 → `data-local.sql`(INSERT 전용, 컬럼명 명시, 토큰 테이블 제외) | 수집 후 덤프 갱신 — `작업자_문서/런북_로컬데이터_덤프.md` |
 | `Migrate.java` | 파일 H2 의 컬럼 폭·CHECK 제약 점검·적용(멱등, 진단이 기본) | **옛 파일 DB(`data/h2/devdb`)를 쓸 때만.** 인메모리는 매 기동 스키마를 새로 만들어 불필요 |
 
 ⚠️ 둘 다 **서버가 꺼져 있어야** 한다 — H2 파일 DB 는 실행 중 JVM 이 잠근다.

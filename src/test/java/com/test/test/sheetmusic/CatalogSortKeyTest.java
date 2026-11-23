@@ -11,7 +11,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 작품번호 정렬 키 — docs/작업자_문서/설계/01_ERD.md §3-5 sort_key.
+ * 작품번호 정렬 키 — 작업자_문서/설계/01_ERD.md §3-5 sort_key.
  * "정규화 값의 숫자 구간을 6자리 0-패딩" 이라 문자열 정렬로 Op.9 &lt; Op.10 이 된다.
  */
 class CatalogSortKeyTest {

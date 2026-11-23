@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { WorkCard } from "../../components/sheetmusic/WorkCard.jsx";
 import { LevelChip } from "../../components/sheetmusic/LevelChip.jsx";
 import { CopyrightBadge } from "../../components/sheetmusic/CopyrightBadge.jsx";
+import { NatureBadge } from "../../components/sheetmusic/NatureBadge.jsx";
 import { EditionRow } from "../../components/sheetmusic/EditionRow.jsx";
 import { FavoriteButton } from "../../components/sheetmusic/FavoriteButton.jsx";
 import { InlineAlert } from "../../components/common/InlineAlert.jsx";
@@ -16,7 +17,7 @@ import { useDocumentTitle } from "../../hooks/useDocumentTitle.js";
 import { DOWNLOADING_LABEL, useDownloadStart } from "../../hooks/useDownloadStart.js";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { callApi, callPublicApi } from "../../lib/http.js";
-import { formatEditionKind, formatEditionScope, formatFileSizeCompact } from "../../lib/format.js";
+import { MANUSCRIPT_NOTE, formatEditionKind, formatEditionScope, formatFileSizeCompact } from "../../lib/format.js";
 import { findSectionByCode, linkSection } from "../../lib/sections.js";
 import { LOGIN_REASON, loginHref, peekLoginIntent, saveLoginIntent, takeLoginIntent } from "../../lib/loginIntent.js";
 import { rememberRecentWork } from "../../lib/recentWorks.js";
@@ -264,7 +265,7 @@ export function WorkDetailPage() {
         ) : null}
       </section>
 
-      <section className="edition-card">
+      <section className="edition-card" data-testid="recommended-edition">
         {preparing ? (
           <div className="edition-card-preparing">
             <span className="material-icons">hourglass_empty</span>
@@ -307,7 +308,8 @@ export function WorkDetailPage() {
 
               <div className="edition-card-detail">
                 <p className="edition-card-kind">
-                  {`${formatEditionKind(recommended.kind)} · ${formatEditionScope(recommended)}`}
+                  {`${formatEditionKind(recommended.kind)} · ${formatEditionScope(recommended)}`}{" "}
+                  <NatureBadge nature={recommended.editionNature} />
                 </p>
                 <p className="edition-card-size">
                   {`${recommended.pageCount}쪽 · ${formatFileSizeCompact(recommended.fileSize)}`}
@@ -316,6 +318,7 @@ export function WorkDetailPage() {
                   <p className="edition-card-info">{editionInfoLine(recommended)}</p>
                 ) : null}
                 <CopyrightBadge koreaCopyright={recommended.koreaCopyright} />
+                {recommended.editionNature === "MANUSCRIPT" ? <p className="manuscript-note">{MANUSCRIPT_NOTE}</p> : null}
                 {recommended.imslpCopyrightText ? (
                   <p className="edition-card-imslp">{`IMSLP 표기: ${recommended.imslpCopyrightText}`}</p>
                 ) : null}

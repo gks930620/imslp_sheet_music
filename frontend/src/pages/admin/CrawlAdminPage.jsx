@@ -121,6 +121,16 @@ export function CrawlAdminPage() {
         </h1>
       </div>
 
+      <p className="form-help">
+        <Link className="btn btn-outline" to="/admin/reselect">
+          <span className="material-icons" aria-hidden="true">
+            tune
+          </span>
+          판본 재선정
+        </Link>
+        {" 현대 조판 같은 읽기 쉬운 판본으로 추천을 다시 골라요 (파일 받기 → 재선정)"}
+      </p>
+
       <section className="panel crawl-register">
         <h2 className="panel-title">수집 대상 등록</h2>
 

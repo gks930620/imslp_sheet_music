@@ -24,7 +24,10 @@ import org.springframework.core.env.MapPropertySource;
  * <b>DB 파일이 이미 있으면 건너뛴다</b>. {@code never} 로 못 박지 않는 이유는 새로 만든 파일 DB 에
  * 시드 계정이 없으면 로컬 관리자 로그인이 불가능하기 때문이다.
  *
- * <p><b>파일 DB 가 아니면 아무 property 도 넣지 않는다</b> — 테스트(인메모리)와 운영(MySQL)에 영향 0.
+ * <p><b>가드 (03 §32-1).</b> 공용 yml 의 {@code data-locations} 는 H2 전용 구문인 {@code data-local.sql} 이라,
+ * <b>데이터소스가 H2 가 아니면 설정이 무엇이든 {@code never}</b> 로 못 박는다. 운영을 지키는 것이 prod yml 의
+ * {@code mode: never} 한 줄뿐이던 구조를 URL 계산으로 바꾼다.
+ * 인메모리 H2 는 아무 property 도 넣지 않는다 — 테스트·로컬 기본에 영향 0.
  * {@code if (로컬)} 코드 분기가 아니라 "이 URL 이면 이 설정" 이라는 설정 계산이라 컨벤션 §5 취지에 맞는다.
  *
  * <p><b>순서.</b> {@code ConfigDataEnvironmentPostProcessor}(order {@code HIGHEST_PRECEDENCE + 10}) 가 yml 을
@@ -38,6 +41,7 @@ public class LocalDbInitModePostProcessor implements EnvironmentPostProcessor, O
     private static final String PROPERTY_SOURCE_NAME = "localDbInitMode";
     private static final String URL_PROPERTY = "spring.datasource.url";
     private static final String INIT_MODE_PROPERTY = "spring.sql.init.mode";
+    private static final String H2_URL_PREFIX = "jdbc:h2:";
     private static final String FILE_URL_PREFIX = "jdbc:h2:file:";
     /** H2 MVStore 데이터 파일 확장자 — 이 파일이 있으면 이미 만들어진 DB 다. */
     private static final String H2_DATA_FILE_SUFFIX = ".mv.db";
@@ -45,8 +49,19 @@ public class LocalDbInitModePostProcessor implements EnvironmentPostProcessor, O
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
         String url = environment.getProperty(URL_PROPERTY);
-        if (url == null || !url.startsWith(FILE_URL_PREFIX)) {
-            return;   // 인메모리·MySQL — 설정 계산이 개입하지 않는다
+        if (url == null) {
+            return;   // URL 을 모르면 아무것도 바꾸지 않는다(yml 값 그대로)
+        }
+        if (!url.trim().startsWith(H2_URL_PREFIX)) {
+            // 가드(03 §32-1): data-local.sql 은 H2 전용 구문(SET REFERENTIAL_INTEGRITY, ALTER … RESTART WITH, 쌍따옴표 식별자)이다.
+            // H2 가 아닌 DB(운영 MySQL)에는 설정·환경변수·커맨드라인이 무엇이든 시드를 돌리지 않는다.
+            // addFirst 라 SPRING_SQL_INIT_MODE=always 같은 상위 소스도 못 이긴다.
+            environment.getPropertySources().addFirst(
+                    new MapPropertySource(PROPERTY_SOURCE_NAME, Map.of(INIT_MODE_PROPERTY, "never")));
+            return;
+        }
+        if (!url.startsWith(FILE_URL_PREFIX)) {
+            return;   // 인메모리 H2 — 테스트·로컬 기본. 설정 계산이 개입하지 않는다
         }
         Path dataFile = dataFileOf(url);
         if (dataFile == null) {

@@ -1,5 +1,6 @@
 import { CopyrightBadge } from "./CopyrightBadge.jsx";
-import { formatEditionKind, formatEditionScope, formatFileSizeCompact } from "../../lib/format.js";
+import { NatureBadge } from "./NatureBadge.jsx";
+import { MANUSCRIPT_NOTE, formatEditionKind, formatEditionScope, formatFileSizeCompact } from "../../lib/format.js";
 
 /** 00_공통 §3-6 판본 행 (곡 상세 "다른 판본 보기") */
 export function EditionRow({ edition, imslpUrl, onPreview }) {
@@ -18,11 +19,14 @@ export function EditionRow({ edition, imslpUrl, onPreview }) {
       ) : null}
 
       <div className="edition-row-body">
-        <p className="edition-row-title">{`${formatEditionKind(edition.kind)} · ${formatEditionScope(edition)}`}</p>
+        <p className="edition-row-title">
+          {`${formatEditionKind(edition.kind)} · ${formatEditionScope(edition)}`} <NatureBadge nature={edition.editionNature} />
+        </p>
         <p className="edition-row-size">
           {edition.hasFile ? `${edition.pageCount ?? "-"}쪽 · ${formatFileSizeCompact(edition.fileSize)}` : "파일 없음"}
         </p>
         {info ? <p className="edition-row-info">{info}</p> : null}
+        {edition.editionNature === "MANUSCRIPT" ? <p className="manuscript-note">{MANUSCRIPT_NOTE}</p> : null}
       </div>
 
       <div className="edition-row-actions">

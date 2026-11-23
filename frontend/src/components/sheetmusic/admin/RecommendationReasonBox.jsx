@@ -9,6 +9,7 @@ import {
   formatAutoRule,
   formatClearedReason,
   formatCount,
+  PRACTICE_TIER_UNDO,
   formatDecidedBy,
   formatEditionImprint,
   formatEditionKind,
@@ -27,6 +28,8 @@ function historyReasonText(item) {
   if (item.source === "AUTO") {
     const auto = item.auto;
     if (!auto) return "";
+    if (auto.rule === PRACTICE_TIER_UNDO) return "연습용 기준 재지정을 되돌렸어요";
+    if (auto.rule === "PRACTICE_TIER" && item.previousEdition) return "자동 재지정 — 연습용 기준";
     return auto.candidateCount === 1
       ? "자동으로 골랐어요 · 고를 수 있는 판본이 이것 하나뿐이었어요"
       : `자동으로 골랐어요 · 후보 ${formatCount(auto.candidateCount)}개 중 ${auto.rank}위`;
@@ -178,8 +181,18 @@ export function RecommendationReasonBox({
           <p className="recommendation-reason-who">
             {`${formatAssignedByLine(current)} · ${formatAdminDateTime(current.decidedAt)}`}
           </p>
-          <p className="recommendation-reason-rule">{formatAutoRule(current.auto?.rule)}</p>
-          <p className="recommendation-reason-evidence">{formatAutoEvidence(current.auto)}</p>
+          <p className="recommendation-reason-rule">{formatAutoRule(current.auto?.rule, Boolean(current.previousEdition))}</p>
+          {formatAutoEvidence(current.auto) ? (
+            <p className="recommendation-reason-evidence">{formatAutoEvidence(current.auto)}</p>
+          ) : null}
+          {current.previousEdition && current.auto?.rule === PRACTICE_TIER_UNDO ? (
+            <p className="recommendation-reason-previous">{`되돌리기 전: ${formatEditionSnapshot(current.previousEdition)}`}</p>
+          ) : current.previousEdition && current.auto?.rule === "PRACTICE_TIER" ? (
+            <p className="recommendation-reason-previous">{`이전 추천: ${formatEditionSnapshot(current.previousEdition)}`}</p>
+          ) : null}
+          {current.auto?.rule === PRACTICE_TIER_UNDO ? (
+            <p className="recommendation-reason-hint">이 곡은 사람이 고른 곡처럼 보호돼요 — 자동 재선정이 다시 바꾸지 않아요</p>
+          ) : null}
         </>
       ) : (
         <>

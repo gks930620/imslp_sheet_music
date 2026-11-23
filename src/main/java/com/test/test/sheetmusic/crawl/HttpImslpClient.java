@@ -259,7 +259,7 @@ public class HttpImslpClient implements ImslpClient {
      * GET 은 기존처럼 {@code downloadResolvedFile()} 이 1회만 한다). {@code false} 면 경고 로그를 남기고
      * {@code ImslpUnavailableException}.
      *
-     * <p>판별 규칙(근거: 운영 로그 + {@code docs/작업자_문서/설계/00_IMSLP_수집_조사.md} §2-1 실측):
+     * <p>판별 규칙(근거: 운영 로그 + {@code 작업자_문서/설계/00_IMSLP_수집_조사.md} §2-1 실측):
      * <ul>
      *   <li>{@code Location} 이 {@code http}/{@code https} 절대 URL 이고,</li>
      *   <li>호스트가 {@code imslp.org} 의 서브도메인이다 — 바로 그 {@code imslp.org} 본체는 <b>제외</b>

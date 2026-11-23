@@ -21,6 +21,9 @@ import java.util.List;
 @Slf4j
 public class RailwayDeploymentValidator {
 
+    @Value("${spring.datasource.url:}")
+    private String datasourceUrl;
+
     @Value("${app.bucket.endpoint:}")
     private String endpoint;
 
@@ -35,6 +38,13 @@ public class RailwayDeploymentValidator {
 
     @PostConstruct
     void validate() {
+        // 운영 DB 는 MySQL 이다. 공용 yml 의 로컬 H2 URL 이 운영에서 쓰이면(prod yml 의 url 줄 삭제 등) 데이터가 휘발되고
+        // 로컬 시드 가드·dialect 가정이 전부 어긋난다 — 기동을 멈춰 설정 누락을 즉시 드러낸다 (03 §32-2).
+        // URL 은 비밀번호가 쿼리에 들어 있을 수 있어 메시지에 싣지 않는다.
+        if (isBlank(datasourceUrl) || !datasourceUrl.startsWith("jdbc:mysql:")) {
+            throw new IllegalStateException(
+                    "운영(prod) 데이터소스가 MySQL 이 아닙니다 — SPRING_DATASOURCE_URL(jdbc:mysql://...)을 설정하세요.");
+        }
         List<String> missing = new ArrayList<>();
         if (isBlank(endpoint)) missing.add("BUCKET_ENDPOINT");
         if (isBlank(accessKeyId)) missing.add("BUCKET_ACCESS_KEY_ID");

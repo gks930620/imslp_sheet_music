@@ -46,6 +46,13 @@ spring:
     open-in-view: false
     database-platform: org.hibernate.dialect.MySQLDialect
 
+  # 공용 application.yml 의 h2.console.enabled: true 가 상속되는 것을 명시적으로 끊는다 (03 §32).
+  # SecurityConfig 가 /h2-console/** 를 permitAll 하고 h2 는 runtimeOnly 라 운영 jar 에도 들어 있다 —
+  # H2 기본값(webAllowOthers=false) 하나에만 기대면 안 된다.
+  h2:
+    console:
+      enabled: false
+
   sql:
     init:
       encoding: UTF-8   # 컨벤션 §5-2
@@ -65,7 +72,7 @@ spring:
             client-id: ${KAKAO_CLIENT_ID}
             client-secret: ${KAKAO_CLIENT_SECRET}
             client-authentication-method: client_secret_post
-            redirect-uri: ${APP_BASE_URL:http://localhost:8080}/login/oauth2/code/kakao
+            redirect-uri: ${APP_BASE_URL}/login/oauth2/code/kakao
             authorization-grant-type: authorization_code
             scope:
               - profile_nickname
@@ -74,7 +81,7 @@ spring:
           google:
             client-id: ${GOOGLE_CLIENT_ID}
             client-secret: ${GOOGLE_CLIENT_SECRET}
-            redirect-uri: ${APP_BASE_URL:http://localhost:8080}/login/oauth2/code/google
+            redirect-uri: ${APP_BASE_URL}/login/oauth2/code/google
             scope:
               - profile
               - email
@@ -116,10 +123,15 @@ app:
   imslp:
     request-interval-ms: ${IMSLP_REQUEST_INTERVAL_MS:2000}
     file-wait-ms: ${IMSLP_FILE_WAIT_MS:15000}
-    user-agent: "SheetMusicKR/0.1 (+${APP_BASE_URL:https://your-domain.com}; contact: ${APP_CONTACT_EMAIL:})"
+    user-agent: "SheetMusicKR/0.1 (+${APP_BASE_URL}; contact: ${APP_CONTACT_EMAIL})"
+  # CORS 허용 출처 (2026-11-24, 03 §32). 설정이 없으면 CorsConfig 가 localhost 기본값으로 떨어지는데,
+  # allowCredentials=true 라 운영에서 localhost 출처가 쿠키를 실어 보낼 수 있게 된다 — 운영은 반드시 준다.
+  cors:
+    allowed-origins: ${APP_BASE_URL}
+
   # WebSocket 허용 출처(CSWSH 방어). 운영 도메인으로 설정. 여러 개면 콤마로 구분.
   websocket:
-    allowed-origins: ${APP_BASE_URL:https://your-domain.com}
+    allowed-origins: ${APP_BASE_URL}
 
   # 파일 저장: Railway Storage Buckets(S3 호환) 사용 (§5-3).
   # BUCKET_* 미설정 시 RailwayDeploymentValidator 가 기동을 실패(fail-fast)시킨다.

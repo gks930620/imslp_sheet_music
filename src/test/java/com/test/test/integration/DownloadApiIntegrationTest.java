@@ -22,7 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * GET /api/editions/{id}/download — docs/작업자_문서/설계/02_API_명세서.md §3-4.
+ * GET /api/editions/{id}/download — 작업자_문서/설계/02_API_명세서.md §3-4.
  * 공개(비로그인) 1클릭 다운로드. 파일명 규칙, 카운터 증가, 403/404/503 과 503 시 카운터 불변.
  */
 class DownloadApiIntegrationTest extends SheetMusicFixtureSupport {

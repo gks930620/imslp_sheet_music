@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 import { ConfirmDialog } from "../../common/ConfirmDialog.jsx";
 import { InlineAlert } from "../../common/InlineAlert.jsx";
 import { callApi, uploadEditionFile } from "../../../lib/http.js";
-import { formatFileSizeCompact } from "../../../lib/format.js";
+import { NatureBadge } from "../NatureBadge.jsx";
+import { formatFileSizeCompact, formatImslpImageType } from "../../../lib/format.js";
 
 const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
 const COPYRIGHT_TERM_YEARS = 70;
@@ -25,6 +26,7 @@ function initialForm(edition) {
     kind: edition?.kind ?? "COMPLETE_SCORE",
     scope: edition?.scope ?? "COMPLETE",
     movementNumber: edition?.movementNumber == null ? "" : String(edition.movementNumber),
+    nonSolo: edition?.nonSolo === true,
     pageCount: edition?.pageCount == null ? "" : String(edition.pageCount),
     publisher: edition?.publisher ?? "",
     publishYear: edition?.publishYear == null ? "" : String(edition.publishYear),
@@ -130,6 +132,8 @@ export function EditionFormModal({ mode = "create", workId, edition = null, comp
       kind: form.kind,
       scope: form.scope,
       movementNumber: form.scope === "MOVEMENT" ? numberOrNull(form.movementNumber) : null,
+      // 키가 없으면 서버가 기존 값을 유지한다 — 항상 boolean 으로 보낸다(§13-4)
+      nonSolo: Boolean(form.nonSolo),
       pageCount: numberOrNull(form.pageCount),
       publisher: form.publisher || null,
       publishYear: numberOrNull(form.publishYear),
@@ -274,6 +278,31 @@ export function EditionFormModal({ mode = "create", workId, edition = null, comp
               </span>
             ) : null}
           </fieldset>
+
+          <div className="form-group">
+            <label className="radio-item">
+              <input
+                type="checkbox"
+                checked={form.nonSolo}
+                onChange={(event) => setField("nonSolo", event.target.checked)}
+              />
+              <span>혼자 칠 수 없는 악보예요 (두 사람이 함께 치는 곡)</span>
+            </label>
+            <span className="form-help">
+              피아노 한 대를 두 사람이 나눠 치는 &apos;네 손&apos;(4手·연탄) 악보, 두 대 피아노용, 반주보가 해당해요. 체크하면 이 판본은
+              추천으로 지정할 수 없고, 사용자 화면 어디에도 나오지 않아요. 파일은 지워지지 않아요.
+            </span>
+          </div>
+
+          {mode === "edit" ? (
+            <div className="form-group">
+              <p className="form-help">
+                {"판본 성격 "}
+                {edition?.editionNature ? <NatureBadge nature={edition.editionNature} /> : "–"}
+              </p>
+              <p className="form-help">{`이미지 유형 ${formatImslpImageType(edition?.imslpImageType)}`}</p>
+            </div>
+          ) : null}
 
           <div className="form-group">
             <label className="form-label" htmlFor="pageCount">

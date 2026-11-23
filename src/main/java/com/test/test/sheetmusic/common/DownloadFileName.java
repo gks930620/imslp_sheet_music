@@ -4,7 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
 
 /**
- * 다운로드 파일명 규칙 (docs/작업자_문서/설계/02_API_명세서.md §3-4, 기획 01 §9 8-9).
+ * 다운로드 파일명 규칙 (작업자_문서/설계/02_API_명세서.md §3-4, 기획 01 §9 8-9).
  * {@code {작곡가 한글 또는 원어} - {한국어 제목 또는 원어 제목}{ (대표 작품번호)}.pdf}
  */
 public final class DownloadFileName {

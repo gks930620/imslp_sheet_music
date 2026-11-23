@@ -16,7 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 작곡가 공개 API — docs/작업자_문서/설계/02_API_명세서.md §3-5 ~ §3-8.
+ * 작곡가 공개 API — 작업자_문서/설계/02_API_명세서.md §3-5 ~ §3-8.
  *
  * <p>시드 규모(작곡가·곡 수)는 계속 커지는 값이라 <b>여기서는 하드코딩하지 않는다</b> — 로더가 실제로 읽는
  * {@code seed/composers.csv}·{@code seed/works.csv} 를 {@link #seedCsvReader} 로 직접 세어 기대값을 만든다

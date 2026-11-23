@@ -1,5 +1,6 @@
 package com.test.test.common.config;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.cors.CorsConfiguration;
@@ -10,27 +11,39 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * CORS 설정
- * - Spring Security의 cors(Customizer.withDefaults())가 이 Bean을 사용함
- * - 현재: 같은 도메인이라 불필요하지만 미리 적용
- * - 나중에: 프론트엔드 분리 시 (Nginx + Spring API) 필요
+ * CORS 설정 — Spring Security 의 {@code cors(Customizer.withDefaults())} 가 이 Bean 을 쓴다.
+ *
+ * <p><b>2026-11-24: 환경별로 갈라진다.</b> 전에는 출처가 <b>환경과 무관한 상수</b>(localhost 3종)였고
+ * {@code allowCredentials=true} 였다 — 운영에서도 localhost 에서 쿠키를 실어 보낼 수 있었다는 뜻이다.
+ * {@code app.websocket.allowed-origins} 가 이미 환경별이므로 CORS 도 같은 방식으로 맞췄다.
+ *
+ * <p>계약: {@code app.cors.allowed-origins}(콤마 구분)가 있으면 <b>그것만</b> 허용하고,
+ * 없으면 로컬 개발 기본값을 쓴다 — <b>기본값은 로컬이 안전하게 도는 값</b>이라는 원칙(03 §32)이다.
  */
 @Configuration
 public class CorsConfig {
+
+    /** 설정이 없을 때의 로컬 개발 출처. 운영은 {@code app.cors.allowed-origins} 를 반드시 준다. */
+    private static final List<String> LOCAL_DEV_ORIGINS = List.of(
+            "http://localhost:3000",   // React 개발 서버
+            "http://localhost:5104",   // Vite 개발 서버 (frontend/vite.config.js 의 port 와 같아야 한다)
+            "http://localhost:8104");  // 로컬 개발 (application.yml 의 server.port)
+
+    private final List<String> allowedOrigins;
+
+    public CorsConfig(@Value("${app.cors.allowed-origins:}") String configured) {
+        List<String> parsed = Arrays.stream(configured.split(","))
+                .map(String::trim)
+                .filter(origin -> !origin.isEmpty())
+                .toList();
+        this.allowedOrigins = parsed.isEmpty() ? LOCAL_DEV_ORIGINS : parsed;
+    }
 
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
 
-        // 허용할 Origin 목록
-        configuration.setAllowedOrigins(Arrays.asList(
-                "http://localhost:3000",   // React 개발 서버
-                "http://localhost:5104",   // Vite 개발 서버 (frontend/vite.config.js 의 port 와 같아야 한다)
-                "http://localhost:8104"   // 로컬 개발 (application.yml 의 server.port)
-                // 운영 도메인 추가 예시:
-                // "https://your-domain.com",
-                // "https://www.your-domain.com"
-        ));
+        configuration.setAllowedOrigins(allowedOrigins);
 
         // 허용할 HTTP 메서드
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));

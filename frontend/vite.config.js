@@ -22,7 +22,7 @@ export default defineConfig({
       },
     },
   },
-  // Vitest (docs/작업자_문서/설계/03_기술결정.md §6)
+  // Vitest (작업자_문서/설계/03_기술결정.md §6)
   test: {
     environment: "jsdom",
     globals: true,

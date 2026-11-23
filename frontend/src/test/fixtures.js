@@ -132,6 +132,8 @@ export const editionRecommended = {
   downloadable: true,
   largeFile: false,
   downloadUrl: "/api/editions/301/download",
+  // §13-4 editionNature — 계산값 배지(MODERN | PRINTED | MANUSCRIPT). 필수 필드다.
+  editionNature: "PRINTED",
 };
 
 export const editionOtherFree = {
@@ -380,6 +382,9 @@ export function adminEdition(overrides = {}) {
   return {
     ...editionRecommended,
     imslpFileId: 14,
+    // §13-4 AdminEditionDTO — nonSolo 는 저장 값(4手 표시), imslpImageType 은 읽기 전용(저장 본문에 넣지 않는다)
+    nonSolo: false,
+    imslpImageType: null,
     imslpOriginalFileName: "PMLP01458-Beethoven_Op27_No2.pdf",
     imslpDescription: null,
     imslpLicenseCode: "PD",
@@ -729,4 +734,83 @@ export function recommendationBlock({ current = null, history, historyCount, has
   const lines = history ?? (current ? [current] : []);
   const count = historyCount ?? lines.length;
   return { current, historyCount: count, history: lines, hasMore: hasMore ?? count > lines.length };
+}
+
+// ---------------------------------------------------------------------------
+// §13-8 / §13-9 재선정 — 파일 받기 계획 · 미리보기 (2026-11-24 senior-dev, 실제 호출 응답 모양)
+// ---------------------------------------------------------------------------
+
+/** §13-8 file-plan 의 items 한 줄 */
+export function filePlanItem(overrides = {}) {
+  return {
+    workId: 21,
+    titleKo: "월광 소나타",
+    editionId: 401,
+    imslpFileId: 77,
+    editionNature: "PRINTED",
+    publishYear: 1921,
+    licenseCode: "PD",
+    fileFetchStatus: null,
+    ...overrides,
+  };
+}
+
+/** §13-8 GET /api/admin/reselect/file-plan data */
+export function filePlan(overrides = {}) {
+  const items = overrides.items ?? [
+    filePlanItem(),
+    filePlanItem({ workId: 22, titleKo: "엘리제를 위하여", editionId: 402, imslpFileId: 78, editionNature: "MODERN", publishYear: 1990 }),
+  ];
+  return {
+    workCount: new Set(items.map((item) => item.workId)).size,
+    fileCount: items.length,
+    estimatedSeconds: items.length * 17 * 60,
+    inProgress: 0,
+    failed: 0,
+    ...overrides,
+    items,
+  };
+}
+
+/** §13-9 preview 의 current/next 한 쪽 */
+export function reselectSide(overrides = {}) {
+  return {
+    editionId: 301,
+    editionNature: "MANUSCRIPT",
+    publishYear: 1801,
+    publisher: "Beethoven (자필)",
+    editor: null,
+    imslpDownloadCount: 900,
+    ...overrides,
+  };
+}
+
+/** §13-9 preview items 한 줄 (기본: AUTO · REPLACE · 기본 체크) */
+export function reselectItem(overrides = {}) {
+  return {
+    workId: 21,
+    titleKo: "월광 소나타",
+    action: "REPLACE",
+    group: "AUTO",
+    defaultChecked: true,
+    reviewed: false,
+    hasDownloadHistory: false,
+    current: reselectSide(),
+    next: reselectSide({ editionId: 401, editionNature: "PRINTED", publishYear: 1921, publisher: "Peters", editor: "Köhler", imslpDownloadCount: 120 }),
+    ...overrides,
+  };
+}
+
+/** §13-9 GET /api/admin/reselect/preview data */
+export function reselectPreview(overrides = {}) {
+  const items = overrides.items ?? [reselectItem()];
+  return {
+    changeCount: items.length,
+    autoCount: items.filter((item) => item.group === "AUTO").length,
+    noRecordCount: items.filter((item) => item.group === "NO_RECORD").length,
+    excludedHumanCount: 0,
+    needsJudgmentCount: 0,
+    ...overrides,
+    items,
+  };
 }

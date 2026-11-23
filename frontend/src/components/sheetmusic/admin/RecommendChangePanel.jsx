@@ -20,7 +20,7 @@ const GENERIC_FAIL_MESSAGE = "바꾸지 못했어요. 잠시 후 다시 시도�
 
 /** ① "지금 추천" 둘째 줄 — A-1 의 `formatAutoEvidence` 보다 짧은 전용 문구다(화면정의 06 A-3 ①) */
 function compactAutoEvidence(auto) {
-  if (!auto) return "";
+  if (!auto || auto.rule === "PRACTICE_TIER_UNDO") return "";
   if (auto.candidateCount === 1) return "고를 수 있는 판본이 이것 하나뿐이었어요";
   const count = auto.imslpDownloadCount;
   const head = count === null || count === undefined ? "IMSLP 다운로드 수가 적혀 있지 않은 판본이에요" : `IMSLP ${formatCount(count)}회`;
@@ -163,7 +163,7 @@ export function RecommendChangePanel({ workId, edition, currentEdition, currentR
               {!currentReason
                 ? "기록이 없어요 — 왜 이 판본이었는지 남아 있지 않아요"
                 : currentReason.source === "AUTO"
-                  ? `${formatAssignedByLine(currentReason)} · ${compactAutoEvidence(currentReason.auto)}`
+                  ? [formatAssignedByLine(currentReason), compactAutoEvidence(currentReason.auto)].filter(Boolean).join(" · ")
                   : `${formatAssignedByLine(currentReason)} · ${formatRecommendReason(currentReason.reason)}`}
             </span>
           </>

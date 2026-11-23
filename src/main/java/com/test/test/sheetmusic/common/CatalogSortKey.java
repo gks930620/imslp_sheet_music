@@ -1,7 +1,7 @@
 package com.test.test.sheetmusic.common;
 
 /**
- * 작품번호 정렬 키 (docs/작업자_문서/설계/01_ERD.md §3-5 sort_key).
+ * 작품번호 정렬 키 (작업자_문서/설계/01_ERD.md §3-5 sort_key).
  * 표시 원문("Op.27 No.2")의 숫자 구간을 6자리 0-패딩하고 나머지는 {@link SearchNormalizer#normalize} 한다
  * → "op000027no000002". 문자열 정렬로 Op.9 &lt; Op.10 이 되게 한다.
  *

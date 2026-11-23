@@ -7,7 +7,7 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
- * 검색 정규화 (docs/작업자_문서/설계/01_ERD.md §2). 저장 시와 검색 시 같은 함수를 쓴다.
+ * 검색 정규화 (작업자_문서/설계/01_ERD.md §2). 저장 시와 검색 시 같은 함수를 쓴다.
  */
 public final class SearchNormalizer {
 

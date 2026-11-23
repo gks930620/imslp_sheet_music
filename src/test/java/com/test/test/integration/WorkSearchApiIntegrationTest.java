@@ -22,7 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * GET /api/works/search — docs/작업자_문서/설계/02_API_명세서.md §3-1.
+ * GET /api/works/search — 작업자_문서/설계/02_API_명세서.md §3-1.
  * 인수조건(기획 01 §6 "검색")은 실제 시드(01_ERD §6)로 검증하고,
  * 판본이 필요한 필터·정렬은 관리자 API 로 만든 데이터로 검증한다.
  *

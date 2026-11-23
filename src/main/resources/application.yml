@@ -32,7 +32,7 @@ spring:
     # "컬럼을 늘리려면 손으로 마이그레이션" 문제가 사라진다 — 11/23 에 그 작업으로 반나절을 썼다.
     # ⚠️ 수집(IMSLP 크롤링)을 할 때는 결과가 재시작에 남아야 하므로 파일 DB 로 바꿔 띄운다:
     #   LOCAL_DB_URL="jdbc:h2:file:./data/h2/devdb;MODE=MySQL;DB_CLOSE_ON_EXIT=FALSE"
-    # 수집이 끝나면 덤프를 다시 떠서 data-local.sql 을 갱신한다 (docs/작업자_문서/런북_로컬데이터_덤프.md).
+    # 수집이 끝나면 덤프를 다시 떠서 data-local.sql 을 갱신한다 (작업자_문서/런북_로컬데이터_덤프.md).
     url: ${LOCAL_DB_URL:jdbc:h2:mem:devdb;MODE=MySQL;DB_CLOSE_DELAY=-1}
     driver-class-name: org.h2.Driver
     username: sa

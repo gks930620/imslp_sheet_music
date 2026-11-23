@@ -18,7 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 악기 구분 {@code section} 이 공개 API 6개에 실제로 걸리는가 — docs/작업자_문서/설계/02_API_명세서.md §0-7, 기획 04 §5·§8-C.
+ * 악기 구분 {@code section} 이 공개 API 6개에 실제로 걸리는가 — 작업자_문서/설계/02_API_명세서.md §0-7, 기획 04 §5·§8-C.
  *
  * <p><b>이 테스트가 왜 리포지토리(네이티브 SQL)로 given 을 만드는가.</b>
  * 1차에는 곡의 구분을 바꾸는 경로가 <b>설계상 하나도 없다</b> — 관리 API 에도 넣지 않았고(기획 04 §3-6·§9 8-7),
