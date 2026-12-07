@@ -52,8 +52,12 @@ describe("EditionFormModal — 제목·기본값", () => {
     expect(screen.getByLabelText("특정 악장")).toBeInTheDocument();
     expect(screen.getByLabelText("자유 이용 가능")).toBeInTheDocument();
     expect(screen.getByLabelText("이용 제한")).toBeInTheDocument();
-    expectText("PDF 파일을 끌어다 놓거나 눌러서 선택");
-    expectText("PDF만, 100MB 이하");
+    // 파일 선택 자리의 **문구는 여기서 잠그지 않는다**(2026-12-08, §40-2 · 선례 §37-5 — 문구 소유자는 designer).
+    //   옛 단언 `"PDF 파일을 끌어다 놓거나 눌러서 선택"` 은 §40 이 **없는 기능(끌어다 놓기)을 광고하지 않기로** 하면서
+    //   거짓이 됐고, 그걸 잠그고 있던 이 줄이 `filePicker.test.jsx` 의 음성 단언과 **서로 모순**이 됐다.
+    //   문구가 바뀔 때마다 이 파일이 깨지는 것은 "문구 변경 = 배포" 를 만드는 길이라 **줄을 지운다**.
+    //   그 자리의 계약(버튼이다·키보드로 열린다·보조 줄이 버튼 안·Tab 칸)은 전부
+    //   `EditionFormModal.filePicker.test.jsx` 가 들고 있다.
     expect(fileInput()).toHaveAttribute("accept", "application/pdf");
   });
 

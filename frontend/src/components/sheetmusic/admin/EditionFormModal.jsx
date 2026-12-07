@@ -284,16 +284,37 @@ export function EditionFormModal({
                 </button>
               </div>
             ) : (
-              <label className="file-upload-label">
-                <span className="material-icons">cloud_upload</span>
-                <span>PDF 파일을 끌어다 놓거나 눌러서 선택</span>
+              /*
+               * 06 §B-2 — 점선 상자 **하나**가 누르는 버튼이다. `label` 이 아니라 진짜 `<button>` 인 이유는
+               * 🚨 **이게 아니면 키보드로 올릴 수 없기** 때문이다(§B-2-2 · 03 §40-1a): `label` 도, `hidden` 입력도
+               * 포커스를 받지 않아 둘을 묶으면 마우스 전용 업로드가 된다. `div onClick`·`role="button"` 도 쓰지 않는다 —
+               * 진짜 버튼이어야 Enter·Space 활성화와 포커스 링이 공짜로 따라온다.
+               * 패턴은 아래 `교체` 와 같다(숨은 입력을 `click()`). 보조 줄을 버튼 **안**에 두어 스크린리더가
+               * 제약(PDF만·100MB)을 이름으로 함께 읽는다 — 누르기 전에 알아야 하는 정보다(§B-2-1).
+               * ⚠️ 끌어다 놓기는 **만들지 않는다**(§40 "하지 않는 것") — 그래서 문구에 `끌어다 놓` 이 한 글자도 없다.
+               */
+              <button
+                className="file-upload-label"
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <span className="material-icons" aria-hidden="true">
+                  cloud_upload
+                </span>
+                <span>PDF 파일을 눌러서 선택</span>
                 <span className="form-help">PDF만, 100MB 이하</span>
-              </label>
+              </button>
             )}
+            {/*
+             * 🚨 네이티브 입력은 **`hidden` 속성**으로 감춘다(CSS 아님) — 트랩의 포커스 목록은 속성만 보므로
+             * (jsdom 에 레이아웃이 없다, 03 §38-3) CSS 로만 감추면 브라우저 19칸 / 테스트 20칸으로 조용히 어긋난다.
+             * `ref.click()` 은 숨은 입력에도 그대로 동작한다(§40-1 · 06 §B-1-5-1).
+             */}
             <input
               ref={fileInputRef}
               type="file"
               accept="application/pdf"
+              hidden
               onChange={(event) => pickFile(event.target.files?.[0])}
             />
             {uploading ? <p className="form-help">파일을 올리는 중이에요</p> : null}

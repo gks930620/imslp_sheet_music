@@ -2344,16 +2344,33 @@ a {
   gap: var(--space-2);
 }
 
+/*
+ * 06 §B-2-1 — PDF 파일 선택 상자. **점선은 여기 하나만** 남는다(`1px dashed --color-border-strong`).
+ * 이제 `<label>` 이 아니라 진짜 `<button>` 이라(§B-2-2) 브라우저 기본값만 되돌린다:
+ * `font: inherit`(label 이 상속받던 글자 그대로) · `background-color: transparent`(hover 배경이 보이도록) ·
+ * `width: 100%`(버튼은 기본이 내용 폭이다 — 모바일도 폭 100%). 포커스 링은 전역 `:focus-visible` 가 공짜로 준다.
+ * 모양 값은 **옮기기만** 했고 새 토큰은 없다(`.modal-close` 와 같은 체계).
+ */
 .file-upload-label {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--space-2);
+  width: 100%;
   padding: var(--space-6);
   border: 1px dashed var(--color-border-strong);
   border-radius: var(--radius-md);
+  background-color: transparent;
+  font: inherit;
   color: var(--color-text-muted);
   cursor: pointer;
+  transition: all var(--duration-fast);
+}
+
+/* 바깥 `div.file-upload-area:hover` 가 하던 것을 값 그대로 — 실제로 눌리는 요소에만 있다(§B-2-1) */
+.file-upload-label:hover {
+  border-color: var(--color-primary);
+  background-color: var(--color-surface-muted);
 }
 
 .edition-file {
