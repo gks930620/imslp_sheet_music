@@ -50,7 +50,8 @@ description: 이 프로젝트를 Railway에 배포하는 단계별 절차. "Rail
 - [ ] `BUCKET_ENDPOINT` / `BUCKET_ACCESS_KEY_ID` / `BUCKET_SECRET_ACCESS_KEY` / `BUCKET_NAME`
 - [ ] `JWT_SECRET_KEY`
 - [ ] `KAKAO_CLIENT_ID` / `KAKAO_CLIENT_SECRET` / `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`
-- [ ] `APP_BASE_URL` — OAuth redirect-uri · CORS 허용 출처 · WebSocket 허용 출처 · IMSLP User-Agent 가 전부 이 값을 쓴다
+- [ ] `APP_BASE_URL` — OAuth redirect-uri · CORS 허용 출처 · IMSLP User-Agent 가 전부 이 값을 쓴다
+      *(2026-12-08: "WebSocket 허용 출처" 를 뺐다 — 게시판·채팅과 함께 websocket 을 걷어내 그 용도가 없어졌다)*
 - [ ] `APP_CONTACT_EMAIL` — IMSLP User-Agent 문구에 들어간다. `application-prod.yml` 에 기본값이 없어
       **미설정이면 placeholder 해석 실패로 기동이 깨진다**(수집 클라이언트 빈 생성 시점)
 
