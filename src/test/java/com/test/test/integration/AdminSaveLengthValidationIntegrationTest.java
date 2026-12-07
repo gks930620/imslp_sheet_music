@@ -106,6 +106,24 @@ class AdminSaveLengthValidationIntegrationTest extends AdminApiTestSupport {
                 .andExpect(jsonPath("$.errors[*].field", hasItem(startsWith("aliases"))));
     }
 
+    @Test
+    @DisplayName("곡: description 200자 초과 → 400 field description (경계값 200자는 201) — 2026-11-27 추가")
+    void work_description_maxLength() throws Exception {
+        Tokens admin = loginAdmin();
+        long composerId = createComposer(admin);
+
+        Map<String, Object> tooLong = workBody(composerId, "설명 길이", "Zz Description Too Long " + uniq());
+        tooLong.put("description", repeat(201));
+        adminPost(admin, "/api/admin/works", tooLong)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[*].field", hasItem("description")));
+
+        Map<String, Object> exact = workBody(composerId, "설명 경계", "Zz Description Exactly 200 " + uniq());
+        exact.put("description", repeat(200));
+        adminPost(admin, "/api/admin/works", exact).andExpect(status().isCreated());
+    }
+
     /**
      * <b>파생 컬럼이 원문보다 길어져 저장이 깨진다</b> — 2026-09-08 senior-dev, 결함 6 테스트 중 발견.
      *

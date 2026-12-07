@@ -229,6 +229,9 @@ public abstract class AdminApiTestSupport extends ApiIntegrationTestSupport {
                 "movements", text(detail, "movements"),
                 "movementPageGuide", text(detail, "movementPageGuide"),
                 "collectionGuide", text(detail, "collectionGuide"),
+                // 2026-11-27 — 곡 설명도 전체 교체 대상이다(02 §4-8). section·collectionGuide 와 같은 이유로
+                // 여기서 빠뜨리면 이 헬퍼를 쓰는 모든 "폼 왕복" 테스트가 조용히 설명을 지운다.
+                "description", text(detail, "description"),
                 "imslpUrl", text(detail, "imslpUrl"),
                 "hidden", detail.path("hidden").asBoolean(),
                 // 2026-09-23 — section 도 전체 교체 대상이다(02 §4-8-1). collectionGuide 와 같은 이유로

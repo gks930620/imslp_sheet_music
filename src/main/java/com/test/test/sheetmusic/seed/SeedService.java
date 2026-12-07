@@ -43,8 +43,9 @@ public class SeedService {
         int works = loadWorks();
         int collectionGuides = backfillCollectionGuides();
         int workMetadata = backfillWorkMetadata();
-        log.info("시드 적재 완료 - 새 작곡가 {}명, 새 곡 {}곡, 수록곡 안내 {}건 채움, 곡 메타데이터 {}건 채움",
-                composers, works, collectionGuides, workMetadata);
+        int descriptions = backfillDescriptions();
+        log.info("시드 적재 완료 - 새 작곡가 {}명, 새 곡 {}곡, 수록곡 안내 {}건 채움, 곡 메타데이터 {}건 채움, 곡 설명 {}건 채움",
+                composers, works, collectionGuides, workMetadata, descriptions);
     }
 
     /**
@@ -72,6 +73,35 @@ public class SeedService {
                 filled++;
             }
             recordLoaded(SeedType.COLLECTION_GUIDE, canonicalUrl);
+        }
+        return filled;
+    }
+
+    /**
+     * {@code description} 1회 백필 (01_ERD §6, 03 §35-1, 2026-11-27 — 곡 설명 103곡).
+     *
+     * <p>{@link #backfillCollectionGuides()} 와 <b>완전히 같은 상황</b>이다: 컬럼이 새로 생기는데 시드 곡 103개는
+     * 이미 적재돼 있어 {@link #loadWorks()} 가 건너뛴다. 같은 패턴을 그대로 쓴다 — 비어 있을 때만 채우고
+     * (관리자가 쓴 글은 덮지 않는다), 기록은 <b>결과와 무관하게</b> 남긴다(다음 기동부터 no-op 이고,
+     * 관리자가 지운 설명이 되살아나지 않는다).
+     *
+     * <p>⚠️ 그래서 CSV 의 설명을 나중에 고쳐도 이미 채워진 곡에는 반영되지 않는다 — 문구 정정은 관리 화면(02 §4-8)이다.
+     */
+    private int backfillDescriptions() {
+        Set<String> alreadyBackfilled = new HashSet<>(seedLoadRepository.findNaturalKeys(SeedType.DESCRIPTION));
+        int filled = 0;
+        for (Map<String, String> row : csvReader.read(WORKS_CSV)) {
+            String description = value(row, "description");
+            String canonicalUrl = ImslpUrlNormalizer.canonicalize(value(row, "imslp_url"));
+            if (description == null || canonicalUrl == null || alreadyBackfilled.contains(canonicalUrl)) {
+                continue;
+            }
+            WorkEntity work = workRepository.findByImslpUrl(canonicalUrl).orElse(null);
+            if (work != null && (work.getDescription() == null || work.getDescription().isBlank())) {
+                work.fillDescriptionIfBlank(description);
+                filled++;
+            }
+            recordLoaded(SeedType.DESCRIPTION, canonicalUrl);
         }
         return filled;
     }
@@ -171,6 +201,7 @@ public class SeedService {
                     .titleKo(value(row, "title_ko"))
                     .titleOriginal(value(row, "title_original"))
                     .level(level(value(row, "level")))
+                    .description(value(row, "description"))
                     .collectionGuide(value(row, "collection_guide"))
                     .imslpUrl(canonicalUrl)
                     .hidden(false)

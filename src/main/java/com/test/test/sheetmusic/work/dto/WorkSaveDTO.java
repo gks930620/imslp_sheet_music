@@ -54,6 +54,14 @@ public class WorkSaveDTO {
     private String movementPageGuide;
 
     /**
+     * 곡 설명 (02 §4-8, 2026-11-27 추가). 시드가 103곡을 채우지만 <b>고치는 유일한 경로가 여기</b>다 —
+     * 백필은 비어 있을 때만 채우므로 CSV 를 고쳐도 이미 들어간 설명은 바뀌지 않는다(01_ERD §6).
+     * 공백·누락은 허용(null 로 저장, 앞뒤 공백 제거). 상한 200 은 {@code work.description} 컬럼 길이와 같다(§0-6).
+     */
+    @Size(max = 200, message = "200자를 넘을 수 없어요")
+    private String description;
+
+    /**
      * 수록곡 안내 (02 §4-8, 2026-09-08 추가). 시드가 채우는 값이지만 수집으로 들어온 곡·오타 수정을 위해
      * 관리자도 편집할 수 있다. 공백·누락은 허용(null 로 저장).
      */

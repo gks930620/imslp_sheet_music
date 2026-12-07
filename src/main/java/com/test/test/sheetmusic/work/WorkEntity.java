@@ -111,6 +111,16 @@ public class WorkEntity {
     private String movementPageGuide;
 
     /**
+     * 곡 설명 (01_ERD §3-3, 2026-11-27 추가) — 우리가 직접 쓴 한국어 1~2문장(기획 {@code 01} §18-4).
+     * 줄바꿈·링크·서식 없는 한 단락이고, <b>길이 200 이 곧 API 상한</b>이다(02 §0-6 — {@code WorkSaveDTO.description}
+     * 의 {@code @Size} 와 반드시 같은 값이어야 한다). 시드({@code works.csv})로 들어오고 관리자가 02 §4-8 로 고친다.
+     *
+     * <p>{@link #collectionGuide}(그 악보에 무엇이 들어 있나)와 <b>다른 칸</b>이다 — 이쪽은 곡 자체의 성격·난이도다.
+     */
+    @Column(name = "description", length = 200)
+    private String description;
+
+    /**
      * 수록곡 안내 (01_ERD §3-3, 2026-09-08 추가) — "이 악보에는 왈츠 3곡이 들어 있어요 …" 처럼 사람이 쓴 완성 문장.
      * 값이 있으면 그 곡은 <b>묶음 악보</b>이고, 검색 항목의 scopeNote 가 COLLECTION 을 다는 근거다(02 §2-2-1).
      */
@@ -164,7 +174,8 @@ public class WorkEntity {
     @Builder
     private WorkEntity(ComposerEntity composer, Section section, String titleKo, String titleOriginal, Level level,
                        String compositionYear, String musicalKey, String movements, String movementPageGuide,
-                       String collectionGuide, String imslpUrl, boolean hidden, HiddenReason hiddenReason) {
+                       String description, String collectionGuide, String imslpUrl, boolean hidden,
+                       HiddenReason hiddenReason) {
         this.composer = composer;
         this.section = section == null ? Section.PIANO : section;
         changeTitles(titleKo, titleOriginal);
@@ -173,6 +184,7 @@ public class WorkEntity {
         this.musicalKey = musicalKey;
         this.movements = movements;
         this.movementPageGuide = movementPageGuide;
+        this.description = blankToNull(description);
         this.collectionGuide = blankToNull(collectionGuide);
         this.imslpUrl = imslpUrl;
         this.hidden = hidden;
@@ -205,7 +217,7 @@ public class WorkEntity {
      */
     public void update(ComposerEntity composer, String titleKo, String titleOriginal, Level level,
                        String compositionYear, String musicalKey, String movements, String movementPageGuide,
-                       String collectionGuide, String imslpUrl, boolean hidden, Section section) {
+                       String description, String collectionGuide, String imslpUrl, boolean hidden, Section section) {
         this.composer = composer;
         this.section = section == null ? Section.PIANO : section;
         changeTitles(titleKo, titleOriginal);
@@ -214,6 +226,7 @@ public class WorkEntity {
         this.musicalKey = musicalKey;
         this.movements = movements;
         this.movementPageGuide = movementPageGuide;
+        this.description = blankToNull(description);
         this.collectionGuide = blankToNull(collectionGuide);
         this.imslpUrl = imslpUrl;
         changeHidden(hidden, null);
@@ -267,6 +280,16 @@ public class WorkEntity {
     public void fillCollectionGuideIfBlank(String collectionGuide) {
         if (isBlank(this.collectionGuide) && !isBlank(collectionGuide)) {
             this.collectionGuide = collectionGuide.trim();
+        }
+    }
+
+    /**
+     * 시드 1회 백필 (01_ERD §6, 2026-11-27 — 곡 설명 103곡) — <b>비어 있을 때만</b> 채운다.
+     * {@link #fillCollectionGuideIfBlank} 와 같은 예외이며, 관리자가 쓴 글은 덮지 않는다.
+     */
+    public void fillDescriptionIfBlank(String description) {
+        if (isBlank(this.description) && !isBlank(description)) {
+            this.description = description.trim();
         }
     }
 

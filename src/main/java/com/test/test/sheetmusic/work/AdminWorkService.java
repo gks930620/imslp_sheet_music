@@ -153,6 +153,7 @@ public class AdminWorkService {
                 .musicalKey(request.getMusicalKey())
                 .movements(request.getMovements())
                 .movementPageGuide(request.getMovementPageGuide())
+                .description(request.getDescription())
                 .collectionGuide(request.getCollectionGuide())
                 .imslpUrl(canonicalUrl)
                 .hidden(request.isHidden())
@@ -175,8 +176,8 @@ public class AdminWorkService {
 
         work.update(composer, request.getTitleKo(), request.getTitleOriginal(), Level.parse(request.getLevel()),
                 request.getCompositionYear(), request.getMusicalKey(), request.getMovements(),
-                request.getMovementPageGuide(), request.getCollectionGuide(), canonicalUrl, request.isHidden(),
-                Section.from(request.getSection()));
+                request.getMovementPageGuide(), request.getDescription(), request.getCollectionGuide(),
+                canonicalUrl, request.isHidden(), Section.from(request.getSection()));
         work.replaceAliases(request.getAliases(), AliasSource.ADMIN);
         work.replaceCatalogNumbers(request.getCatalogNumbers());
         return toDetail(work);
@@ -298,6 +299,7 @@ public class AdminWorkService {
                 .musicalKey(work.getMusicalKey())
                 .movements(work.getMovements())
                 .movementPageGuide(work.getMovementPageGuide())
+                .description(work.getDescription())
                 .collectionGuide(work.getCollectionGuide())
                 .imslpUrl(work.getImslpUrl())
                 .hidden(work.isHidden())

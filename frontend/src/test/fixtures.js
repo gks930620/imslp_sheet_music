@@ -204,6 +204,9 @@ export function workDetail(overrides = {}) {
     musicalKey: "C-sharp minor",
     movements: "3 movements",
     movementPageGuide: "1악장 1쪽 · 2악장 6쪽 · 3악장 9쪽",
+    // 02 §3-3(2026-11-27) — 곡 설명. 승인된 월광 원고 그대로(109자). 03 §3-8: 별칭·연도 줄 아래, 수록곡 안내 위
+    description:
+      "세 악장을 모두 치면 15분쯤 되고, 느리고 어두운 1악장이 가장 널리 알려져 있어요. 느려서 쉬울 것 같지만 소리를 고르게 다루기가 어려워, 격렬한 3악장보다 쉽다고 보기 어렵다는 평이 많아요.",
     // §3-3 collectionGuide — 기본값은 null(= 묶음이 아님, 화면은 줄을 만들지 않는다).
     // 값을 넣으면 §2-2-1 상 이 곡의 scopeNote.codes 에 COLLECTION 이 있어야 하는데, 같은 곡(id 21)의
     // 요약 픽스처 workMoonlight 는 scopeNote: null 이다 — 기본값을 채우면 두 픽스처가 계약상 서로 어긋난다.
@@ -580,6 +583,8 @@ export function adminWorkDetail(overrides = {}) {
     movements: "3 movements",
     movementPageGuide: null,
     collectionGuide: "이 악보에는 3개 악장이 들어 있어요 — 흔히 아는 느린 선율은 1악장이에요",
+    // 02_API §4-7 · §3-3(2026-11-27 신설) — 곡 설명. 최대 200자, 폼이 왕복시켜야 하는 값이다.
+    description: "세 악장을 모두 치면 15분쯤 되고, 느리고 어두운 1악장이 가장 널리 알려져 있어요.",
     imslpUrl: "https://imslp.org/wiki/Piano_Sonata_No.14,_Op.27_No.2_(Beethoven,_Ludwig_van)",
     hidden: false,
     hiddenReason: null,

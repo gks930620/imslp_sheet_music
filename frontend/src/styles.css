@@ -1350,6 +1350,22 @@ a {
   margin-top: var(--space-2);
 }
 
+/*
+ * 03 §3-8-2 — 곡 설명. 이 화면에서 **처음 등장하는 본문**이라 바로 아래 `수록곡 안내`(14px ·
+ * secondary · 아이콘)와 위계를 가른다. 둘을 같은 급으로 두면 비슷한 길이의 한국어 문단이
+ * 연달아 쌓여 사용자가 둘 다 읽지 않는다. 새 토큰 없음.
+ * 🚨 `line-height` 를 명시하는 이유: 이 저장소 `body` 에 line-height 가 없어 기본값(≈1.33)이
+ * 적용된다 — 한 줄 메타는 괜찮지만 한글 6줄 문단에서는 벽처럼 보인다.
+ * 개행이 와도 한 단락이다 — `white-space` 를 건드리지 않는다(03 §37-2).
+ */
+.work-detail-description {
+  font-size: var(--font-size-base);
+  color: var(--color-text-body);
+  line-height: var(--line-height-relaxed);
+  margin-top: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
 .work-detail-collection .material-icons,
 .work-detail-guide .material-icons {
   font-size: var(--icon-size-sm);
@@ -2508,6 +2524,46 @@ a {
 
 .form-input-error {
   border-color: var(--color-danger);
+}
+
+/* 05 §E-2 — 라벨 줄 오른쪽 끝에 글자수(`89 / 200자`) */
+.form-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.form-label-row .form-label {
+  margin-bottom: 0;
+}
+
+.form-counter {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+/*
+ * 05 §E-2 — 상한을 넘은 글자수(`201 / 200자`). 입력칸 경계(`.form-input-error`)·아래 오류 한 줄
+ * (`.form-error`)과 **셋이 함께** 뜬다. 자르지 않고 보여 주는 쪽이라 이 표시가 유일한 신호다.
+ */
+.form-counter-error {
+  color: var(--color-danger);
+}
+
+/* 05 §E-1 장치 3 — 두 글 칸 앞 대조 한 줄 */
+.text-fields-contrast {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.text-fields-contrast .material-icons {
+  font-size: var(--icon-size-sm);
 }
 
 .form-row-dash {

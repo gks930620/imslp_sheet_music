@@ -245,6 +245,13 @@ export function WorkDetailPage() {
           <p className="work-detail-aliases">{`이렇게도 불러요: ${work.aliases.join(", ")}`}</p>
         ) : null}
         {factLine ? <p className="work-detail-facts">{factLine}</p> : null}
+        {/*
+         * 곡 설명 (03 §3-8, 02 §3-3) — 우리가 쓴 한국어 1~2문장 한 문단. 라벨·아이콘 없이 **위계로**
+         * 수록곡 안내와 가른다(§3-8-2: 설명은 본문 16px, 안내는 주석 14px — CSS 가 맡는다).
+         * 자리는 `연도·조성·악장` 줄 아래 · `수록곡 안내` 위로 고정이다(곡 → 파일 → 쪽 → 받기).
+         * 공백뿐이면 **문단째 생략**한다(자리 문구를 두지 않는다 — §3-8-6). 곡 상태로 갈리지 않는다.
+         */}
+        {work.description?.trim() ? <p className="work-detail-description">{work.description}</p> : null}
         {/* 수록곡 안내 (기획 §F3-2 · §10-3, 02 §3-3) — 서버가 준 완성 문장 그대로 한 줄. 공백이면 줄 생략 */}
         {work.collectionGuide?.trim() ? (
           <p className="work-detail-collection">

@@ -290,6 +290,8 @@ describe("WorkFormPage — 검증·저장", () => {
       movementPageGuide: null,
       // §4-8 전체 교체 — 상세 응답(§4-7)에서 받은 값을 손대지 않았으면 그대로 되돌려 보낸다
       collectionGuide: "이 악보에는 3개 악장이 들어 있어요 — 흔히 아는 느린 선율은 1악장이에요",
+      // 2026-11-27 — 곡 설명도 같은 규칙이다(02 §4-8). 빠뜨리면 관리자가 한 번 저장할 때마다 설명이 지워진다
+      description: "세 악장을 모두 치면 15분쯤 되고, 느리고 어두운 1악장이 가장 널리 알려져 있어요.",
       imslpUrl: "https://imslp.org/wiki/Piano_Sonata_No.14,_Op.27_No.2_(Beethoven,_Ludwig_van)",
       hidden: false,
       // 02 §4-8-1(2026-09-23 신설) — 상세 응답의 section 을 그대로 되돌려 보낸다

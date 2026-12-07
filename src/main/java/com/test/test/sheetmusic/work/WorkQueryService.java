@@ -251,6 +251,7 @@ public class WorkQueryService {
                 .musicalKey(work.getMusicalKey())
                 .movements(work.getMovements())
                 .movementPageGuide(work.getMovementPageGuide())
+                .description(work.getDescription())
                 .collectionGuide(work.getCollectionGuide())
                 .imslpUrl(work.getImslpUrl())
                 .composerImslpUrl(work.getComposer().getImslpUrl())

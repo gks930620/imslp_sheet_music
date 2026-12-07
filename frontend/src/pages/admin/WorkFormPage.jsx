@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ConfirmDialog } from "../../components/common/ConfirmDialog.jsx";
 import { ErrorState } from "../../components/common/ErrorState.jsx";
@@ -21,6 +21,7 @@ const EMPTY_FORM = {
   musicalKey: "",
   movements: "",
   movementPageGuide: "",
+  description: "",
   collectionGuide: "",
   imslpUrl: "",
   hidden: false,
@@ -54,6 +55,29 @@ const COLLECTION_GUIDE_HELP =
   '여러 곡·여러 악장이 한 PDF 에 들어 있는 곡이면 적어 주세요 — 이 줄이 있어야 사용자 화면에 "(전곡 기준)"이 붙어요';
 const HIDDEN_HELP = "숨기면 검색·인기곡·작곡가 어디에도 나오지 않아요";
 
+/** 02_API §0-6 — 곡 설명 상한. 서버도 같은 값으로 막는다(400 field `description`) */
+const DESCRIPTION_MAX = 200;
+/**
+ * 02_API §0-6 통일 문구 — **저장 전(화면)과 저장 후(서버 400)가 같은 문자열이어야 한다**(05 §E-2).
+ * 다른 말이 보이면 고장으로 읽힌다. 그래서 화면이 미리 보여 주는 줄도 서버 문구를 그대로 쓴다.
+ * 🚨 상한을 `maxLength` 로 막지 않는 이유(03 §37-1): 230자를 붙여넣으면 조용히 200자에서 잘리고
+ * **문장 중간에서 끊긴 설명은 틀린 설명**인데 붙여넣은 사람은 알아채지 못한다. 값은 그대로 받고
+ * 초과를 보여 저장만 막는다 — 저장 버튼은 비활성으로 두지 않는다(선례 `RecommendChangePanel`).
+ */
+const DESCRIPTION_OVER_MESSAGE = "200자를 넘을 수 없어요";
+/**
+ * 05 §E-1 장치 3 — **이 줄이 두 글 칸을 가르는 핵심 장치**다. 라벨·도움말을 다듬어도 관리자는 두 칸을
+ * 따로 읽으므로, 둘을 한 번에 견주는 문장이 두 칸 **앞**에 있어야 한다(ⓐ 따로 나간다 ⓑ 각 칸의 질문
+ * ⓒ 겹치면 생기는 결과).
+ */
+const TEXT_FIELDS_CONTRAST =
+  "아래 두 칸은 사용자 화면에 따로 나가요 — 위: 어떤 음악인가 / 아래: 이 PDF 에 뭐가 들었나. 같은 말을 두 칸에 쓰면 사용자에게 두 번 보여요";
+/** 05 §E-2 — 첫 절(`어떤 음악이고 얼마나 어려운지`)이 수록곡 안내 도움말과 대조축을 이룬다(장치 4) */
+const DESCRIPTION_HELP =
+  "어떤 음악이고 얼마나 어려운지 1~2문장으로 써 주세요 — 권장 40~120자. 연도·작품번호·조성·일화는 쓰지 않아요(위에 따로 칸이 있어요)";
+const DESCRIPTION_PLACEHOLDER =
+  "예: 왼손 반주 위에 오른손 선율이 흐르는 짧은 소품이에요. 가장 쉬운 편으로 꼽혀요";
+
 /** 상세 응답 → 폼 값. 이탈 방지(05-E)의 '바뀐 게 있나' 비교 기준도 이걸로 만든다. */
 function formFromDetail(detail) {
   if (!detail) return { ...EMPTY_FORM };
@@ -65,6 +89,8 @@ function formFromDetail(detail) {
     musicalKey: detail.musicalKey ?? "",
     movements: detail.movements ?? "",
     movementPageGuide: detail.movementPageGuide ?? "",
+    // 05 §E-2 `PUT` 보장 ① — null 은 빈 문자열로 채운다(저장 때 다시 null 이 된다)
+    description: detail.description ?? "",
     collectionGuide: detail.collectionGuide ?? "",
     imslpUrl: detail.imslpUrl ?? "",
     hidden: Boolean(detail.hidden),
@@ -117,6 +143,8 @@ export function WorkFormPage() {
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [pendingLeaveTo, setPendingLeaveTo] = useState("");
+  // 05 §E-2 — 초과인 채로 저장을 누르면 그 칸으로 포커스·스크롤한다(막기만 하면 어디가 문제인지 모른다)
+  const descriptionRef = useRef(null);
 
   const loaded = detail.data;
   useEffect(() => {
@@ -188,10 +216,15 @@ export function WorkFormPage() {
     setOverlaps((prev) => ({ ...prev, [value]: 0 }));
   };
 
+  // 05 §E-2 — 공백 포함, 앞뒤 공백은 뺀 길이(= 서버가 저장하는 값의 길이)
+  const descriptionLength = form.description.trim().length;
+  const descriptionOver = descriptionLength > DESCRIPTION_MAX;
+
   const validate = () => {
     const errors = {};
     if (!composerId) errors.composerId = "작곡가를 골라 주세요";
     if (!form.titleOriginal.trim()) errors.titleOriginal = "원어 제목을 입력해 주세요";
+    if (descriptionOver) errors.description = DESCRIPTION_OVER_MESSAGE;
     return errors;
   };
 
@@ -206,6 +239,9 @@ export function WorkFormPage() {
     musicalKey: form.musicalKey.trim() || null,
     movements: form.movements.trim() || null,
     movementPageGuide: form.movementPageGuide.trim() || null,
+    // 05 §E-2 `PUT` 보장 ② — 관리자가 만지지 않았어도 항상 싣는다(§4-8 은 전체 교체다).
+    // 빼면 제목만 고쳐도 설명이 조용히 지워진다 — collectionGuide·section 이 이미 걸린 함정이다
+    description: form.description.trim() || null,
     collectionGuide: form.collectionGuide.trim() || null,
     imslpUrl: form.imslpUrl.trim() || null,
     hidden: form.hidden,
@@ -248,6 +284,11 @@ export function WorkFormPage() {
     setFieldErrors(errors);
     if (Object.keys(errors).length) {
       setFormError("입력을 확인해 주세요");
+      // 05 §E-2 — 상단 안내만으로는 긴 폼에서 어느 칸인지 찾지 못한다
+      if (errors.description) {
+        descriptionRef.current?.focus();
+        descriptionRef.current?.scrollIntoView({ block: "center" });
+      }
       return;
     }
     await submit(buildPayload());
@@ -548,6 +589,41 @@ export function WorkFormPage() {
                 onChange={(event) => setField("movementPageGuide", event.target.value)}
               />
               <span className="form-help">{MOVEMENT_GUIDE_HELP}</span>
+            </div>
+
+            {/* 05 §E-1 — 글 칸 둘(곡 설명 / 수록곡 안내)은 붙여 두고(장치 1) 그 앞에 대조 한 줄(장치 3) */}
+            <p className="text-fields-contrast">
+              <span className="material-icons" aria-hidden="true">
+                info
+              </span>
+              {TEXT_FIELDS_CONTRAST}
+            </p>
+
+            <div className="form-group">
+              <div className="form-label-row">
+                <label className="form-label" htmlFor="description">
+                  곡 설명
+                </label>
+                {/* 05 §E-2 — 공백 포함, 앞뒤 공백은 뺀 길이(= 서버가 저장하는 값의 길이). 넘으면 빨강 */}
+                <span className={`form-counter${descriptionOver ? " form-counter-error" : ""}`}>
+                  {`${descriptionLength} / ${DESCRIPTION_MAX}자`}
+                </span>
+              </div>
+              {/* maxLength 를 쓰지 않는다 — 03 §37-1(잘린 설명은 틀린 설명이다). 값은 받고 저장만 막는다 */}
+              <textarea
+                id="description"
+                ref={descriptionRef}
+                className={`form-textarea${descriptionOver || fieldErrors.description ? " form-input-error" : ""}`}
+                rows={5}
+                placeholder={DESCRIPTION_PLACEHOLDER}
+                value={form.description}
+                onChange={(event) => setField("description", event.target.value)}
+              />
+              {/* 저장 전 미리 보이는 줄과 서버 400 의 문구가 같은 문자열이라 둘을 한 자리에서 쓴다 */}
+              {descriptionOver || fieldErrors.description ? (
+                <span className="form-error">{descriptionOver ? DESCRIPTION_OVER_MESSAGE : fieldErrors.description}</span>
+              ) : null}
+              <span className="form-help">{DESCRIPTION_HELP}</span>
             </div>
 
             <div className="form-group">

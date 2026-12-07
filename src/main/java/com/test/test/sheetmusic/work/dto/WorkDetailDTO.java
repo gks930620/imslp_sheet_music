@@ -36,6 +36,12 @@ public class WorkDetailDTO {
     private String movements;
     private String movementPageGuide;
     /**
+     * 곡 설명 (02 §3-3, 2026-11-27 추가) — 우리가 직접 쓴 한국어 1~2문장을 그대로 내려준다(서버가 조립하지 않는다).
+     * null/공백이면 화면이 <b>줄 자체를 만들지 않는다</b>(설명이 없는 곡이 있다). 검색 카드({@link WorkSummaryDTO})에는
+     * 넣지 않는다 — 한 화면에 20장이고 화면이 쓰지 않는다(02 §2-2).
+     */
+    private String description;
+    /**
      * 수록곡 안내 (02 §3-3, 2026-09-08 추가) — 사람이 쓴 완성 문장을 그대로 내려준다(서버가 조립하지 않는다).
      * 이 값이 있는 곡이 묶음 악보이고, 검색 항목 scopeNote 의 COLLECTION 판정 근거다(§2-2-1).
      */
