@@ -15,7 +15,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -66,13 +65,13 @@ class FileOrphanCleanupTest extends ApiIntegrationTestSupport {
     }
 
     // ── GUARD ──────────────────────────────────────────────────────────
-    // 글에 연결된 파일(refId != 0)은 오래돼도 orphan 정리 대상이 아니다.
+    // 리소스에 연결된 파일(refId != 0)은 오래돼도 orphan 정리 대상이 아니다.
     @Test
     void linked_file_is_never_deleted_by_orphan_cleanup() throws Exception {
         Tokens tokens = loginDefaultUser();
-        long postId = createCommunity(tokens);
+        long ownerRefId = myUserId(tokens);
         String name = "linked-" + shortId() + ".txt";
-        long fileId = uploadAndGetId(tokens, String.valueOf(postId), "ATTACHMENT", name,
+        long fileId = uploadAndGetId(tokens, String.valueOf(ownerRefId), "ATTACHMENT", name,
                 MediaType.TEXT_PLAIN_VALUE);
 
         orphanFileCleaner.cleanupOrphans(LocalDateTime.now().plusHours(GRACE_HOURS + 1));
@@ -95,14 +94,14 @@ class FileOrphanCleanupTest extends ApiIntegrationTestSupport {
         mockMvc.perform(multipart("/api/files")
                         .file(file)
                         .param("refId", refId)
-                        .param("refType", "COMMUNITY")
+                        .param("refType", "USER")
                         .param("usage", usage)
                         .header(HttpHeaders.AUTHORIZATION, bearer(tokens.accessToken())))
                 .andExpect(status().isCreated());
 
         MockHttpServletRequestBuilder req = get("/api/files")
                 .param("refId", refId)
-                .param("refType", "COMMUNITY")
+                .param("refType", "USER")
                 .param("usage", usage);
         MvcResult result = mockMvc.perform(req).andExpect(status().isOk()).andReturn();
 
@@ -114,22 +113,6 @@ class FileOrphanCleanupTest extends ApiIntegrationTestSupport {
         }
         throw new AssertionError("업로드된 파일을 찾을 수 없습니다: " + originalFilename);
     }
-
-    private long createCommunity(Tokens tokens) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/communities")
-                        .header(HttpHeaders.AUTHORIZATION, bearer(tokens.accessToken()))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "title": "orphan-linked-owner",
-                                  "content": "owner post"
-                                }
-                                """))
-                .andExpect(status().isCreated())
-                .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).path("data").asLong();
-    }
-
     private static String shortId() {
         return UUID.randomUUID().toString().substring(0, 8);
     }

@@ -39,9 +39,6 @@ spring:
         - classpath:data-users.sql
         - classpath:data-user-roles.sql
         - classpath:data-files.sql
-        - classpath:data-community.sql
-        - classpath:data-comment.sql
-        - classpath:data-rooms.sql
         # H2: 명시 ID INSERT는 IDENTITY 시퀀스를 안 올리므로, 신규 INSERT PK 충돌 방지용 리셋 (test 전용)
         - classpath:data-h2-reset-identity.sql
 

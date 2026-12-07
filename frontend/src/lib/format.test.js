@@ -1,5 +1,4 @@
 import {
-  formatFileSize,
   formatFileSizeCompact,
   formatLevel,
   formatWorkStatus,
@@ -14,17 +13,9 @@ import {
 
 // 00_공통_레이아웃_토큰.md §3-3(난이도), §3-4(뱃지), §4(숫자 표기), 04(생몰년), 07(예상 소요·걸린 시간)
 
-describe("formatFileSize (기존 — 커뮤니티 첨부용, 동작 유지)", () => {
-  it.each([
-    [0, "0 B"],
-    [null, "0 B"],
-    [512, "512 B"],
-    [1536, "1.5 KB"],
-    [1048576, "1.0 MB"],
-  ])("%s → %s", (input, expected) => {
-    expect(formatFileSize(input)).toBe(expected);
-  });
-});
+// `formatFileSize`(공백·대문자 "1.0 MB")는 2026-12-07 폐기했다 — 커뮤니티 첨부가 유일한 호출자였고(03 §38-5),
+// 파일 크기 표기 계약은 아래 `formatFileSizeCompact`(00 §3-4: "2.4MB") 하나다. 두 함수를 남겨 두면
+// 다음 사람이 어느 쪽을 고를지 묻게 되고, 잘못 고르면 화면 표기가 토큰과 어긋난다.
 
 describe("formatFileSizeCompact — 악보 화면 표기 (소수 1자리, 단위 붙여 씀, 1MB 미만은 KB)", () => {
   it.each([

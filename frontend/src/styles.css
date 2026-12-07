@@ -190,16 +190,8 @@ a {
   padding: var(--space-6);
 }
 
-.error-text {
-  color: var(--color-danger);
-}
-
 .pre-line {
   white-space: pre-line;
-}
-
-.muted-text {
-  color: var(--color-text-muted);
 }
 
 /* Home */
@@ -462,7 +454,7 @@ a {
   word-break: break-all;
 }
 
-/* Community common */
+/* 공용 — 페이지 머리·버튼·목록 틀·페이지네이션·빈 상태 */
 .page-header {
   display: flex;
   justify-content: space-between;
@@ -536,45 +528,6 @@ a {
   background-color: var(--color-danger-hover);
 }
 
-.search-filter-section {
-  background: var(--color-surface);
-  padding: var(--space-4);
-  border-radius: var(--radius-md);
-  margin-bottom: var(--space-6);
-  box-shadow: var(--shadow-sm);
-  display: flex;
-  gap: var(--space-4);
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-.search-input-wrapper {
-  flex: 1;
-  min-width: 250px;
-  position: relative;
-}
-
-.search-input-wrapper input {
-  width: 100%;
-  padding: var(--space-3) var(--space-4) var(--space-3) var(--space-10);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  font-size: var(--font-size-md);
-  outline: none;
-}
-
-.search-input-wrapper input:focus {
-  border-color: var(--color-primary);
-}
-
-.search-input-wrapper .material-icons {
-  position: absolute;
-  left: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xl);
-}
 
 .filter-select {
   padding: var(--space-3) var(--space-4);
@@ -594,69 +547,6 @@ a {
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
   overflow: hidden;
-}
-
-.post-item {
-  padding: var(--space-5);
-  border-bottom: 1px solid var(--color-border);
-  cursor: pointer;
-  transition: background-color var(--duration-fast);
-}
-
-.post-item:hover {
-  background-color: var(--color-surface-muted);
-}
-
-.post-item:last-child {
-  border-bottom: none;
-}
-
-.post-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: var(--space-3);
-}
-
-.post-title {
-  font-size: var(--font-size-base);
-  font-weight: var(--font-weight-medium);
-  color: var(--color-text);
-  margin-bottom: var(--space-2);
-}
-
-.post-meta {
-  display: flex;
-  gap: var(--space-4);
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
-}
-
-.post-meta-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.post-meta-item .material-icons {
-  font-size: var(--font-size-base);
-}
-
-.post-stats {
-  display: flex;
-  gap: var(--space-4);
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
-}
-
-.post-stat {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.post-stat .material-icons {
-  font-size: var(--font-size-base);
 }
 
 .pagination {
@@ -714,236 +604,7 @@ a {
   margin-bottom: var(--space-2);
 }
 
-/* Community detail */
-.post-detail {
-  background: var(--color-surface);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
-  overflow: hidden;
-}
-
-.post-detail-header {
-  padding: var(--space-6);
-  border-bottom: 1px solid var(--color-border);
-}
-
-.post-detail-title {
-  font-size: var(--font-size-2xl);
-  font-weight: var(--font-weight-medium);
-  color: var(--color-text);
-  margin-bottom: var(--space-4);
-}
-
-.post-detail-meta {
-  display: flex;
-  gap: var(--space-6);
-  font-size: var(--font-size-md);
-  color: var(--color-text-muted);
-  flex-wrap: wrap;
-}
-
-.post-detail-stats {
-  display: flex;
-  gap: var(--space-4);
-  padding: var(--space-4) var(--space-6);
-  background-color: var(--color-surface-muted);
-  border-bottom: 1px solid var(--color-border);
-}
-
-.post-detail-content {
-  padding: var(--space-8) var(--space-6);
-  line-height: 1.8;
-  color: var(--color-text-secondary);
-  font-size: 15px;
-}
-
-.post-detail-content img {
-  max-width: 100%;
-  border-radius: var(--radius-md);
-  margin: var(--space-4) 0;
-}
-
-.post-nav-actions {
-  display: flex;
-  justify-content: space-between;
-  padding: var(--space-6);
-  background-color: var(--color-bg);
-}
-
-.post-edit-actions {
-  display: flex;
-  gap: var(--space-2);
-}
-
-.post-attachments {
-  padding: 0 var(--space-6) var(--space-6);
-}
-
-.post-attachments-inner {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  padding: var(--space-4);
-  background: var(--color-surface-muted);
-}
-
-.post-attachments-inner h4 {
-  margin: 0 0 var(--space-3) 0;
-  font-size: var(--font-size-md);
-  color: var(--color-text-secondary);
-}
-
-.attachment-item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-bottom: var(--space-2);
-  font-size: var(--font-size-md);
-}
-
-.attachment-item .material-icons {
-  font-size: var(--font-size-xl);
-  color: var(--color-text-muted);
-}
-
-.attachment-item a {
-  color: var(--color-primary);
-  text-decoration: none;
-}
-
-.attachment-size {
-  color: var(--color-text-disabled);
-  font-size: var(--font-size-xs);
-}
-
-.comments-section {
-  background: var(--color-surface);
-  border-radius: var(--radius-md);
-  margin-top: var(--space-6);
-  padding: var(--space-6);
-  box-shadow: var(--shadow-sm);
-}
-
-.comments-header {
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-medium);
-  margin-bottom: var(--space-5);
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--color-text);
-}
-
-.comments-header .material-icons {
-  color: var(--color-primary);
-}
-
-.comment-write {
-  margin-bottom: var(--space-6);
-}
-
-.comment-textarea {
-  width: 100%;
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  font-size: var(--font-size-md);
-  font-family: var(--font-family);
-  resize: vertical;
-  min-height: 80px;
-  outline: none;
-}
-
-.comment-textarea:focus {
-  border-color: var(--color-primary);
-}
-
-.comment-write-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: var(--space-2);
-}
-
-.comment-list {
-  border-top: 1px solid var(--color-border);
-  padding-top: var(--space-5);
-}
-
-.comment-item {
-  padding: var(--space-4) 0;
-  border-bottom: 1px solid var(--color-surface-muted);
-}
-
-.comment-item:last-child {
-  border-bottom: none;
-}
-
-.comment-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: var(--space-2);
-}
-
-.comment-author {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--font-size-md);
-  font-weight: var(--font-weight-medium);
-  color: var(--color-text-secondary);
-}
-
-.comment-author .material-icons {
-  font-size: var(--font-size-xl);
-  color: var(--color-text-muted);
-}
-
-.comment-date {
-  font-size: var(--font-size-xs);
-  color: var(--color-text-disabled);
-}
-
-.comment-content {
-  font-size: var(--font-size-md);
-  color: var(--color-text-secondary);
-  line-height: 1.6;
-  margin-bottom: var(--space-2);
-  white-space: pre-wrap;
-}
-
-.comment-actions {
-  display: flex;
-  gap: var(--space-3);
-}
-
-.comment-action-btn {
-  background: none;
-  border: none;
-  padding: var(--space-1) var(--space-2);
-  font-size: var(--font-size-xs);
-  color: var(--color-text-muted);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.comment-action-btn:hover {
-  color: var(--color-primary);
-}
-
-.comment-action-btn .material-icons {
-  font-size: var(--font-size-base);
-}
-
-/* Community write/edit */
-.write-form {
-  background: var(--color-surface);
-  border-radius: var(--radius-md);
-  padding: var(--space-8);
-  box-shadow: var(--shadow-sm);
-}
-
+/* 공용 폼 — 라벨·입력·파일 올리기·동작 줄 (05~07 관리 화면) */
 .form-group {
   margin-bottom: var(--space-6);
 }
@@ -961,6 +622,12 @@ a {
   color: var(--color-danger);
 }
 
+/*
+ * 03 §37-4·§38-2 — 입력·글 칸 선언은 **이 블록과 아래 :focus 둘뿐**이다(선택자를 두 번 선언하지 않는다).
+ * 옛 전역 최소 높이는 커뮤니티 글쓰기 본문 한 칸(rows=14)의 값이었고 그 화면과 함께 사라졌다 —
+ * 이제 높이는 각 칸의 `rows` 가 정하고, 다른 높이가 필요한 칸만 자기 클래스에 명시한다(예: `.crawl-urls`).
+ * `resize: vertical` 은 textarea 에만 듣는다(input 에는 아무 일도 하지 않는다).
+ */
 .form-input,
 .form-textarea {
   width: 100%;
@@ -970,6 +637,7 @@ a {
   font-size: var(--font-size-md);
   font-family: var(--font-family);
   outline: none;
+  resize: vertical;
   transition: border-color var(--duration-fast);
 }
 
@@ -978,29 +646,25 @@ a {
   border-color: var(--color-primary);
 }
 
-.form-textarea {
-  min-height: 300px;
-  resize: vertical;
-}
-
 .form-help {
   font-size: var(--font-size-xs);
   color: var(--color-text-muted);
   margin-top: 6px;
 }
 
+/*
+ * 06 §B-2-1 — **묶는 상자만** 된다. 점선(2px)·`cursor: pointer`·hover·transition 은 누르는 `.file-upload-label`
+ * 버튼으로 **옮겼다**(값 그대로). 🚨 점선이 버튼에만 있어야 ⑴ 점선 상자가 "누르는 자리" 가 되고
+ * ⑵ 눌리지 않는 자리에서 커서가 "눌린다" 고 말하는 거짓이 사라지고
+ * ⑶ **파일이 있을 때 미리보기 둘레의 빈 점선 상자가 사라진다**(03 §40 결함 ①·②).
+ * ⚠️ 이 클래스는 지우지 않는다 — 판본 모달이 `className="form-group file-upload-area"` 로 쓴다(§40-1a).
+ */
 .file-upload-area {
-  border: 2px dashed var(--color-border);
+  /* 06 §B-2-1: 점선과 함께 padding 도 버튼으로 갔다 — 여기 남기면 두 겹이 돼
+     상자가 다른 .form-group 들과 왼쪽 선이 안 맞는다. text-align 은 파일이 있을 때
+     미리보기·파일 정보 줄이 쓴다 — 지우지 말 것. */
   border-radius: var(--radius-md);
-  padding: var(--space-6);
   text-align: center;
-  cursor: pointer;
-  transition: all var(--duration-fast);
-}
-
-.file-upload-area:hover {
-  border-color: var(--color-primary);
-  background-color: var(--color-surface-muted);
 }
 
 .file-upload-area .material-icons {
@@ -1015,384 +679,11 @@ a {
   margin: var(--space-1) 0;
 }
 
-.file-input {
-  display: none;
-}
-
-.uploaded-files {
-  margin-top: var(--space-4);
-}
-
-.uploaded-file {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-3);
-  background-color: var(--color-surface-muted);
-  border-radius: var(--radius-sm);
-  margin-bottom: var(--space-2);
-}
-
-.uploaded-file-info {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex: 1;
-}
-
-.uploaded-file-info .material-icons {
-  color: var(--color-text-muted);
-}
-
-.remove-file-btn {
-  background: none;
-  border: none;
-  color: var(--color-danger);
-  cursor: pointer;
-  padding: var(--space-1);
-}
-
-.remove-file-btn .material-icons {
-  font-size: var(--font-size-xl);
-}
-
-.existing-file {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-3);
-  background-color: var(--color-info-bg);
-  border-radius: var(--radius-sm);
-  margin-bottom: var(--space-2);
-  border-left: 3px solid var(--color-info-border);
-}
-
-.existing-file .uploaded-file-info {
-  color: var(--color-info);
-}
-
-.file-deleted {
-  opacity: 0.5;
-  text-decoration: line-through;
-}
-
 .form-actions {
   display: flex;
   gap: var(--space-3);
   justify-content: flex-end;
   margin-top: var(--space-8);
-}
-
-/* Rooms */
-.rooms-container {
-  background: var(--color-surface);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
-  max-width: 700px;
-  width: 100%;
-  margin: var(--space-10) auto;
-  padding: var(--space-8);
-}
-
-.rooms-title {
-  font-size: var(--font-size-2xl);
-  font-weight: var(--font-weight-medium);
-  color: var(--color-text-body);
-  margin-bottom: var(--space-6);
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.rooms-title .material-icons {
-  color: var(--color-primary);
-  font-size: var(--font-size-3xl);
-}
-
-.room-list {
-  list-style: none;
-  padding: 0;
-}
-
-.room-create {
-  display: flex;
-  gap: var(--space-2);
-  margin-bottom: var(--space-4);
-}
-
-.room-create-input {
-  flex: 1;
-  padding: 10px 14px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  font-size: var(--font-size-md);
-  outline: none;
-}
-
-.room-create-input:focus {
-  border-color: var(--color-primary);
-}
-
-.room-create-btn {
-  padding: 10px var(--space-4);
-  border: none;
-  border-radius: var(--radius-pill);
-  background-color: var(--color-primary);
-  color: var(--color-on-primary);
-  font-weight: var(--font-weight-medium);
-  cursor: pointer;
-}
-
-.room-create-btn:hover {
-  background-color: var(--color-primary-dark);
-}
-
-.room-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-4) var(--space-5);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  margin-bottom: var(--space-3);
-  transition: all var(--duration-fast);
-  cursor: pointer;
-  text-decoration: none;
-  color: inherit;
-}
-
-.room-item:hover {
-  border-color: var(--color-primary);
-  box-shadow: 0 2px 8px rgba(98, 0, 234, 0.15);
-  transform: translateY(-1px);
-}
-
-.room-info {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.room-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-full);
-  background-color: var(--color-primary-light);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.room-icon .material-icons {
-  color: var(--color-primary);
-  font-size: 22px;
-}
-
-.room-name {
-  font-size: var(--font-size-base);
-  font-weight: var(--font-weight-medium);
-  color: var(--color-text-body);
-}
-
-.room-id {
-  font-size: var(--font-size-xs);
-  color: var(--color-text-placeholder);
-}
-
-.room-enter .material-icons {
-  color: var(--color-primary);
-  font-size: var(--font-size-xl);
-}
-
-.empty-message {
-  text-align: center;
-  color: var(--color-text-placeholder);
-  padding: var(--space-10);
-  font-size: var(--font-size-base);
-}
-
-.login-required {
-  text-align: center;
-  padding: 60px var(--space-5);
-}
-
-.login-required .material-icons {
-  font-size: 64px;
-  color: var(--color-text-disabled);
-  margin-bottom: var(--space-4);
-}
-
-.login-required p {
-  font-size: var(--font-size-base);
-  color: var(--color-text-secondary);
-  margin-bottom: var(--space-5);
-}
-
-.login-required a {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 10px var(--space-6);
-  background-color: var(--color-primary);
-  color: var(--color-on-primary);
-  border-radius: var(--radius-pill);
-  text-decoration: none;
-  font-weight: var(--font-weight-medium);
-  transition: background-color var(--duration-fast);
-}
-
-.login-required a:hover {
-  background-color: var(--color-primary-dark);
-}
-
-/* Chat room */
-.chat-container {
-  background: var(--color-surface);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
-  max-width: 700px;
-  width: 100%;
-  margin: var(--space-5) auto;
-  display: flex;
-  flex-direction: column;
-  height: calc(100vh - 180px);
-}
-
-.chat-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-4) var(--space-5);
-  border-bottom: 1px solid var(--color-border);
-}
-
-.chat-header-left {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.chat-header .material-icons {
-  color: var(--color-primary);
-}
-
-.chat-room-name {
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-medium);
-  color: var(--color-text-body);
-}
-
-.back-btn {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 6px var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background: none;
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  text-decoration: none;
-  font-size: var(--font-size-sm);
-  transition: all var(--duration-fast);
-}
-
-.back-btn:hover {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
-}
-
-.chat-messages {
-  flex: 1;
-  overflow-y: auto;
-  padding: var(--space-4) var(--space-5);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.msg {
-  padding: 10px 14px;
-  border-radius: var(--radius-lg);
-  max-width: 70%;
-  word-wrap: break-word;
-  font-size: var(--font-size-md);
-  line-height: 1.5;
-}
-
-.msg-system {
-  color: var(--color-text-placeholder);
-  font-style: italic;
-  text-align: center;
-  background: none;
-  align-self: center;
-  font-size: var(--font-size-sm);
-}
-
-.msg-mine {
-  background-color: var(--color-primary-light);
-  color: var(--color-text-body);
-  align-self: flex-end;
-  border-bottom-right-radius: 4px;
-}
-
-.msg-other {
-  background-color: var(--color-surface-muted);
-  color: var(--color-text-body);
-  align-self: flex-start;
-  border-bottom-left-radius: 4px;
-}
-
-.msg-sender {
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-medium);
-  color: var(--color-primary);
-  margin-bottom: var(--space-1);
-}
-
-.chat-input-area {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-5);
-  border-top: 1px solid var(--color-border);
-}
-
-.chat-input {
-  flex: 1;
-  padding: 10px var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  font-size: var(--font-size-md);
-  outline: none;
-  transition: border-color var(--duration-fast);
-}
-
-.chat-input:focus {
-  border-color: var(--color-primary);
-}
-
-.send-btn {
-  width: 40px;
-  height: 40px;
-  border: none;
-  border-radius: var(--radius-full);
-  background-color: var(--color-primary);
-  color: var(--color-on-primary);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background-color var(--duration-fast);
-}
-
-.send-btn:hover {
-  background-color: var(--color-primary-dark);
-}
-
-.send-btn:disabled {
-  background-color: var(--color-disabled-bg);
-  cursor: not-allowed;
 }
 
 /* OAuth redirect */
@@ -1455,16 +746,6 @@ a {
   .login-container,
   .signup-container {
     padding: var(--space-6);
-  }
-
-
-  .chat-container {
-    height: calc(100vh - 150px);
-    margin: var(--space-2) auto;
-  }
-
-  .msg {
-    max-width: 100%;
   }
 }
 
@@ -2796,9 +2077,12 @@ a {
   margin: var(--space-3) 0;
 }
 
+/* 주소를 한 줄에 하나씩 붙여 넣는 칸(rows=8). 옛 전역 최소 높이에 우연히 기대어 있던 자리라
+   여기에 명시한다 — 없으면 칸이 줄어든다(03 §38-2). 값은 8줄 + 패딩 기준이고 designer·qa 몫이다 */
 .crawl-urls {
   font-family: var(--font-family-mono);
   font-size: var(--font-size-sm);
+  min-height: 200px;
 }
 
 .crawl-register-actions,

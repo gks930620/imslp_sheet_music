@@ -37,7 +37,8 @@ class SpaRouteIntegrationTest {
     @ValueSource(strings = {
             "/", "/search", "/works/21", "/composers", "/composers/9",
             "/admin", "/admin/works", "/admin/works/21/edit", "/admin/crawl/12",
-            // 기존 라우트 유지
+            // 기존 라우트 유지. 🚨 /community/list·/rooms/3 은 화면이 폐기됐지만(기획 01 §19)
+            //    **주소는 계속 200 셸**이다 — 로그인으로 새면 안 되고, 404 화면은 SPA 가 그린다(02 §15-1).
             "/login", "/signup", "/mypage", "/community/list", "/rooms/3",
             // 등록되지 않은 임의 경로도 SPA 가 404 화면을 그린다(HomeController 경로 열거 제거)
             "/some/unknown/route"

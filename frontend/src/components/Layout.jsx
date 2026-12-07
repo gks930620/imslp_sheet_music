@@ -10,10 +10,10 @@ import { AdminBanner } from "./sheetmusic/admin/AdminBanner.jsx";
 const IMSLP_URL = "https://imslp.org/";
 
 /**
- * 00 §2-0 · 08 §1-1 — 구분 바가 안 보이는 화면의 첫 세그먼트: 관리 전체 · 로그인 · 범위 밖 유지 화면(마이페이지·커뮤니티·채팅).
+ * 00 §2-0 · 08 §1-1 — 구분 바가 안 보이는 화면의 첫 세그먼트: 관리 전체 · 로그인·회원가입 · 구분 밖 화면(마이페이지).
  * 경로로 판단해 렌더 자체를 하지 않는다 — CSS 로 숨기면 관리 화면에서 한 순간 깜빡인다(인수 조건 8-A 7).
  */
-const OUT_OF_SECTION = new Set(["admin", "login", "signup", "mypage", "community", "rooms"]);
+const OUT_OF_SECTION = new Set(["admin", "login", "signup", "mypage"]);
 
 function classNames(...values) {
   return values.filter(Boolean).join(" ");

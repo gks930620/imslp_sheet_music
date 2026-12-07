@@ -12,7 +12,6 @@ import org.springframework.test.web.servlet.MvcResult;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -32,7 +31,7 @@ class FileServingContractIntegrationTest extends ApiIntegrationTestSupport {
     @Test
     void uploads_path_serves_stored_file_bytes() throws Exception {
         Tokens tokens = loginDefaultUser();
-        long postId = createCommunity(tokens);
+        long ownerRefId = myUserId(tokens);
 
         byte[] payload = ("serve-me-" + UUID.randomUUID()).getBytes(StandardCharsets.UTF_8);
         MockMultipartFile file = new MockMultipartFile(
@@ -40,8 +39,8 @@ class FileServingContractIntegrationTest extends ApiIntegrationTestSupport {
 
         MvcResult upload = mockMvc.perform(multipart("/api/files")
                         .file(file)
-                        .param("refId", String.valueOf(postId))
-                        .param("refType", "COMMUNITY")
+                        .param("refId", String.valueOf(ownerRefId))
+                        .param("refType", "USER")
                         .param("usage", "IMAGES")
                         .header(HttpHeaders.AUTHORIZATION, bearer(tokens.accessToken())))
                 .andExpect(status().isCreated())
@@ -58,20 +57,5 @@ class FileServingContractIntegrationTest extends ApiIntegrationTestSupport {
         assertThat(served.getResponse().getContentAsByteArray())
                 .as("서빙된 바이트는 업로드한 원본과 동일해야 한다")
                 .isEqualTo(payload);
-    }
-
-    private long createCommunity(Tokens tokens) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/communities")
-                        .header(HttpHeaders.AUTHORIZATION, bearer(tokens.accessToken()))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "title": "serving-owner",
-                                  "content": "owner post"
-                                }
-                                """))
-                .andExpect(status().isCreated())
-                .andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).path("data").asLong();
     }
 }

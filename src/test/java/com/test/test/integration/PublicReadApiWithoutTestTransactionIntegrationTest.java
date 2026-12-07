@@ -33,34 +33,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 class PublicReadApiWithoutTestTransactionIntegrationTest extends NonTransactionalApiTestSupport {
 
-    // ===== 커뮤니티 (qa 결함 D2) =====
-
-    @Test
-    @DisplayName("GET /api/communities/{id} — 200 이고 작성자(lazy user)가 채워진다")
-    void communityDetail_worksWithoutOpenSession() throws Exception {
-        mockMvc.perform(get("/api/communities/{id}", 1L).accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data.id").value(1))
-                .andExpect(jsonPath("$.data.userId").isNumber())
-                .andExpect(jsonPath("$.data.username").isString())
-                .andExpect(jsonPath("$.data.nickname").isString());
-    }
-
-    @Test
-    @DisplayName("GET /api/communities/{id}/comments — 200 이고 각 댓글의 작성자(lazy user)가 채워진다")
-    void commentList_worksWithoutOpenSession() throws Exception {
-        mockMvc.perform(get("/api/communities/{id}/comments", 1L)
-                        .param("page", "0")
-                        .param("size", "5")
-                        .accept(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data.content").isArray())
-                .andExpect(jsonPath("$.data.totalElements", greaterThan(0)))
-                .andExpect(jsonPath("$.data.content[0].username").isString())
-                .andExpect(jsonPath("$.data.content[0].nickname").isString());
-    }
+    // ===== 커뮤니티 (qa 결함 D2) — 2026-12-07 폐기 =====
+    // 게시판이 사라졌으므로(기획 01 §19, 02 §15) 그 두 GET 검증도 함께 지웠다.
+    // 🚨 이 클래스가 막는 위험(열린 세션에 기댄 직렬화)은 그대로다 — qa 결함 D2 가 커뮤니티 상세에서 터졌을 뿐,
+    //    아래 쉬운악보 공개 GET 들이 같은 안전망 없이 매번 통과하는 것이 이 파일의 목적이다.
 
     // ===== 쉬운악보 공개 API (신규 — 회귀 가드) =====
 

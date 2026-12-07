@@ -15,7 +15,6 @@ import org.springframework.test.web.servlet.MvcResult;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -84,12 +83,12 @@ class ImagesLegacyPathIntegrationTest extends AdminApiTestSupport {
     }
 
     @Test
-    @DisplayName("커뮤니티 이미지: 정식 경로 /uploads 는 200 + 원본 바이트, 폐기된 /images 는 404")
-    void communityImageIsServedOnlyThroughUploads() throws Exception {
+    @DisplayName("판본이 아닌 이미지: 정식 경로 /uploads 는 200 + 원본 바이트, 폐기된 /images 는 404")
+    void nonEditionImageIsServedOnlyThroughUploads() throws Exception {
         Tokens tokens = loginDefaultUser();
-        long postId = createCommunityPost(tokens);
+        long ownerRefId = myUserId(tokens);
         byte[] image = ("images-legacy-" + UUID.randomUUID()).getBytes(StandardCharsets.UTF_8);
-        String webPath = uploadCommunityImage(tokens, postId, image);
+        String webPath = uploadUserImage(tokens, ownerRefId, image);
 
         MvcResult served = mockMvc.perform(get(webPath))
                 .andExpect(status().isOk())
@@ -112,27 +111,11 @@ class ImagesLegacyPathIntegrationTest extends AdminApiTestSupport {
     private String imagesPathOf(String uploadsWebPath) {
         return "/images/" + uploadsWebPath.substring(uploadsWebPath.lastIndexOf('/') + 1);
     }
-
-    private long createCommunityPost(Tokens tokens) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/communities")
-                        .header(HttpHeaders.AUTHORIZATION, bearer(tokens.accessToken()))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "title": "images-legacy",
-                                  "content": "legacy path regression"
-                                }
-                                """))
-                .andExpect(status().isCreated())
-                .andReturn();
-        return root(result).path("data").asLong();
-    }
-
-    private String uploadCommunityImage(Tokens tokens, long postId, byte[] bytes) throws Exception {
+    private String uploadUserImage(Tokens tokens, long refId, byte[] bytes) throws Exception {
         MvcResult result = mockMvc.perform(multipart("/api/files")
                         .file(new MockMultipartFile("files", "note.png", MediaType.IMAGE_PNG_VALUE, bytes))
-                        .param("refId", String.valueOf(postId))
-                        .param("refType", "COMMUNITY")
+                        .param("refId", String.valueOf(refId))
+                        .param("refType", "USER")
                         .param("usage", "IMAGES")
                         .header(HttpHeaders.AUTHORIZATION, bearer(tokens.accessToken())))
                 .andExpect(status().isCreated())

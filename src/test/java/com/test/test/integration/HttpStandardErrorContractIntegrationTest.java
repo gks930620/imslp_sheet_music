@@ -150,11 +150,13 @@ class HttpStandardErrorContractIntegrationTest extends AdminApiTestSupport {
     }
 
     @Test
-    @DisplayName("채팅방 API: PATCH → 405 METHOD_NOT_ALLOWED")
-    void unsupported_method_on_room_api_returns_405() throws Exception {
+    @DisplayName("회원 API: PATCH /api/me/favorites/{id} → 405 METHOD_NOT_ALLOWED")
+    void unsupported_method_on_member_api_returns_405() throws Exception {
+        // 2026-12-07 — 채팅방 API(PATCH /api/rooms/1)로 재던 것을 회원 API 로 옮겼다. 채팅방은 폐기됐다(02 §15).
+        // 잠그는 것은 그대로다: **인가를 통과한 요청**이 지원하지 않는 메서드를 쓰면 401 이 아니라 405 다(§0-2).
         Tokens user = loginUser();
 
-        mockMvc.perform(patch("/api/rooms/{id}", 1L)
+        mockMvc.perform(patch("/api/me/favorites/{workId}", 1L)
                         .header(HttpHeaders.AUTHORIZATION, bearer(user.accessToken()))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))

@@ -2,8 +2,7 @@ package com.test.test.file.service;
 
 import com.test.test.common.exception.AccessDeniedException;
 import com.test.test.common.exception.EntityNotFoundException;
-import com.test.test.community.CommunityEntity;
-import com.test.test.community.repository.CommunityRepository;
+import com.test.test.common.security.AdminAuthority;
 import com.test.test.file.dto.FileDetailDTO;
 import com.test.test.file.entity.FileEntity;
 import com.test.test.file.entity.RefType;
@@ -16,18 +15,12 @@ import com.test.test.jwt.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
@@ -35,17 +28,12 @@ import java.util.regex.Pattern;
 @Slf4j
 public class FileService {
 
-    // 본문 HTML에서 /uploads/{저장파일명} 참조를 추출하는 패턴 (§5-3-1 ① reconcile)
-    private static final Pattern UPLOADS_REF = Pattern.compile("/uploads/([^\\s\"'<>()\\\\]+)");
     private static final String PDF_CONTENT_TYPE = "application/pdf";
     private static final String PDF_EXTENSION = ".pdf";
-    /** 역할 문자열에 ROLE_ 접두가 없다 (02 §0-3 — SecurityConfig 도 hasAuthority 로 건다). */
-    private static final String ADMIN_AUTHORITY = "ADMIN";
 
     private final FileRepository fileRepository;
     private final FileUtil fileUtil;
     private final StoredBytesDeleter storedBytesDeleter;
-    private final CommunityRepository communityRepository;
     private final UserRepository userRepository;
     private final EditionPreviewGate editionPreviewGate;
 
@@ -56,7 +44,7 @@ public class FileService {
     /**
      * 파일 경로 조회 (통합 검색 - QueryDSL 동적 쿼리)
      * @param refId 참조 ID
-     * @param refType COMMUNITY, USER
+     * @param refType COMMUNITY(폐기된 게시판의 기존 행), USER
      * @param usage THUMBNAIL, IMAGES, ATTACHMENT (선택, null 가능)
      * @return 파일 웹 경로 리스트 (/uploads/{저장파일명})
      */
@@ -127,69 +115,6 @@ public class FileService {
     }
 
     /**
-     * 본문 이미지 reconcile (§5-3-1 ①) — 글 저장(create/update) 직후 호출.
-     * <p>본문 HTML의 {@code /uploads/{저장파일명}} 을 파싱해, 실제로 본문에 쓰인 임시 이미지(refId=0)만
-     * {@code refId=글ID}(usage=IMAGES)로 연결하고, 본문에서 빠진 기존 연결 이미지는 refId=0으로 되돌린다.
-     * (되돌려진 초안은 유예시간 경과 후 orphan 배치가 정리 — ③)
-     * <p>순수 DB 작업이므로 글 저장 트랜잭션에 합류한다(§1).
-     * @param postId  글 ID
-     * @param content 본문 HTML
-     */
-    @Transactional
-    public void reconcileBodyImages(Long postId, String content) {
-        Set<String> referenced = extractStoredNames(content);
-
-        // ① 본문에서 빠진 기존 연결 이미지 → 연결 해제(refId=0)
-        List<FileEntity> currentlyLinked =
-                fileRepository.searchFiles(postId, RefType.COMMUNITY, Usage.IMAGES);
-        for (FileEntity file : currentlyLinked) {
-            if (!referenced.contains(file.getStoredFileName())) {
-                file.unlink();
-            }
-        }
-
-        // ② 본문에 쓰인 임시 이미지(refId=0) → 글ID로 연결
-        if (!referenced.isEmpty()) {
-            List<FileEntity> drafts = fileRepository
-                    .findByFileUsageAndRefIdAndStoredFileNameIn(Usage.IMAGES, 0L, referenced);
-            for (FileEntity draft : drafts) {
-                draft.linkTo(postId);
-            }
-        }
-    }
-
-    /** 본문 HTML에서 참조된 {@code /uploads/{저장파일명}} 의 저장파일명 집합을 추출한다. */
-    private Set<String> extractStoredNames(String content) {
-        Set<String> names = new LinkedHashSet<>();
-        if (content == null || content.isEmpty()) {
-            return names;
-        }
-        Matcher matcher = UPLOADS_REF.matcher(content);
-        while (matcher.find()) {
-            names.add(matcher.group(1));
-        }
-        return names;
-    }
-
-    /**
-     * 글 삭제 연동 (§5-3-1 ②) — 글에 연결된 파일(IMAGES+ATTACHMENT)의 메타행을 hard delete 하고,
-     * 저장 바이트(외부 I/O)는 트랜잭션 커밋 후 삭제한다(§1).
-     * @param refId   글 ID
-     * @param refType 참조 타입 (COMMUNITY)
-     */
-    @Transactional
-    public void deleteFilesByRef(Long refId, RefType refType) {
-        List<FileEntity> files = fileRepository.findByRefIdAndRefType(refId, refType);
-        if (files.isEmpty()) {
-            return;
-        }
-        List<String> storedPaths = files.stream().map(FileEntity::getFilePath).toList();
-        fileRepository.deleteAll(files);
-        storedBytesDeleter.deleteAfterCommit(storedPaths);
-        log.info("글 연결 파일 삭제 - refId: {}, 파일 수: {}", refId, files.size());
-    }
-
-    /**
      * orphan 파일 정리 (§5-3-1 ③) — refId=0/null 이면서 (now - 유예시간) 이전에 생성된 파일만
      * 메타행 삭제 + 저장 바이트(커밋 후) 삭제. 시간은 파라미터 주입으로 결정적 테스트(§6).
      * @param now 기준 시각 (테스트에서 주입)
@@ -223,7 +148,7 @@ public class FileService {
     }
 
     /**
-     * 판본 파일인지 — 공용 파일 API(/api/files/**)는 커뮤니티·사용자 파일 전용이다.
+     * 판본 파일인지 — 공용 파일 API(/api/files/**)는 사용자 파일(과 폐기된 게시판의 기존 행) 전용이다.
      * 업로드({@link #verifyOwnership})가 EDITION 을 막는 것과 같은 기준을 조회에도 적용한다(03 §11).
      */
     private static boolean isEditionScoped(RefType refType) {
@@ -281,21 +206,7 @@ public class FileService {
         if (editionId == null || editionId == 0L) {
             return true;
         }
-        return isAdmin() || editionPreviewGate.isPreviewOpenToPublic(editionId);
-    }
-
-    /**
-     * 요청자가 관리자인가 — 인가 판단은 서비스에 두고 컨트롤러는 얇게 유지한다(컨벤션 §1).
-     * {@code /uploads} 는 permitAll 이라 시큐리티가 걸러 주지 않지만, JWT 필터는 토큰·쿠키가 있으면
-     * 경로와 무관하게 인증을 채워 둔다.
-     */
-    private static boolean isAdmin() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated()) {
-            return false;
-        }
-        return authentication.getAuthorities().stream()
-                .anyMatch(authority -> ADMIN_AUTHORITY.equals(authority.getAuthority()));
+        return AdminAuthority.isAdmin() || editionPreviewGate.isPreviewOpenToPublic(editionId);
     }
 
     /** 판본 PDF 판정 — 미리보기 PNG(THUMBNAIL)와 갈라야 하므로 용도·Content-Type·확장자를 함께 본다. */
@@ -339,7 +250,7 @@ public class FileService {
     /**
      * 파일 상세 정보 조회 (원본 파일명 포함)
      * @param refId 참조 ID
-     * @param refType COMMUNITY, USER
+     * @param refType COMMUNITY(폐기된 게시판의 기존 행), USER
      * @param usage THUMBNAIL, IMAGES, ATTACHMENT (선택, null 가능)
      * @return 파일 상세 정보 리스트
      */
@@ -361,7 +272,7 @@ public class FileService {
 
     /**
      * 파일 삭제 인가 검증. (IDOR 방지)
-     * - 정식 refId 를 가진 파일: 참조 리소스(게시글/사용자)의 소유자만 허용 → {@link #verifyOwnership}.
+     * - 정식 refId 를 가진 파일: 참조 리소스(사용자)의 소유자만 허용 → {@link #verifyOwnership}.
      * - 임시(refId=0/null) 파일: 참조 리소스가 없으므로 업로더 본인만 삭제 허용.
      *   (uploadedBy 가 null 인 레거시 파일은 보정 불가하므로 통과 — 신규 업로드분부터 보호됨)
      * @throws AccessDeniedException 소유자/업로더가 아닐 때 (403)
@@ -381,8 +292,8 @@ public class FileService {
      * 파일이 참조하는 리소스의 소유자인지 검증한다. (IDOR 방지 — 파일 업로드에서 사용)
      * - refId 가 null/0 이면 아직 어떤 리소스에도 연결되지 않은 "임시 업로드"로 보고 통과시킨다.
      *   (업로드 시점엔 요청자가 곧 업로더이므로 통과. 삭제 시점 보호는 {@link #verifyDeletable} 가 담당)
-     * - COMMUNITY: 해당 게시글의 작성자만 허용
      * - USER: refId 가 요청자 본인의 user id 일 때만 허용
+     * - COMMUNITY: 게시판 폐기로 확인할 게시글이 없다 → 거부(02 §15-4)
      * @throws AccessDeniedException 소유자가 아닐 때 (403)
      */
     private void verifyOwnership(RefType refType, Long refId, String username) {
@@ -391,13 +302,10 @@ public class FileService {
         }
 
         switch (refType) {
-            case COMMUNITY -> {
-                CommunityEntity community = communityRepository.findById(refId)
-                        .orElseThrow(() -> EntityNotFoundException.of("게시글", refId));
-                if (!community.isWrittenBy(username)) {
-                    throw AccessDeniedException.forFile();
-                }
-            }
+            // 게시판은 2026-12-07 폐기됐다(02 §15-4) — 게시글이 없어졌으니 그 ref 를 가진 기존 파일 행의
+            // 소유자를 확인할 길이 없다. IDOR 방지에서 "모르면 거부" 가 안전한 기본값이다.
+            // (저장된 COMMUNITY 파일의 바이트는 /uploads/** 로 계속 서빙된다 — 삭제·재연결만 거부된다.)
+            case COMMUNITY -> throw AccessDeniedException.forFile();
             case USER -> {
                 UserEntity user = userRepository.findByUsername(username)
                         .orElseThrow(() -> EntityNotFoundException.of("사용자", username));

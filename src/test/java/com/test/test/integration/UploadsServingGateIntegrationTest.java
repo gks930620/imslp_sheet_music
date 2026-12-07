@@ -17,7 +17,6 @@ import org.springframework.test.web.servlet.MvcResult;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -154,17 +153,17 @@ class UploadsServingGateIntegrationTest extends AdminApiTestSupport {
     }
 
     @Test
-    @DisplayName("회귀 가드: 커뮤니티 이미지·첨부는 계속 200 + 원본 바이트")
-    void communityImagesAndAttachmentsAreStillServed() throws Exception {
+    @DisplayName("회귀 가드: 판본이 아닌 파일(이미지·첨부)은 계속 200 + 원본 바이트")
+    void nonEditionImagesAndAttachmentsAreStillServed() throws Exception {
         Tokens tokens = loginDefaultUser();
-        long postId = createCommunityPost(tokens);
+        long ownerRefId = myUserId(tokens);
 
         byte[] image = ("uploads-image-" + UUID.randomUUID()).getBytes(StandardCharsets.UTF_8);
         byte[] attachment = ("uploads-attachment-" + UUID.randomUUID()).getBytes(StandardCharsets.UTF_8);
 
-        String imagePath = uploadCommunityFile(tokens, postId, "IMAGES",
+        String imagePath = uploadNonEditionFile(tokens, ownerRefId, "IMAGES",
                 new MockMultipartFile("files", "note.png", MediaType.IMAGE_PNG_VALUE, image));
-        String attachmentPath = uploadCommunityFile(tokens, postId, "ATTACHMENT",
+        String attachmentPath = uploadNonEditionFile(tokens, ownerRefId, "ATTACHMENT",
                 new MockMultipartFile("files", "note.txt", MediaType.TEXT_PLAIN_VALUE, attachment));
 
         assertThat(served(imagePath)).isEqualTo(image);
@@ -206,29 +205,13 @@ class UploadsServingGateIntegrationTest extends AdminApiTestSupport {
 
         return new EditionFiles(editionId, storedWebPath(pdfFileId), upload.path("previewUrl").asText());
     }
-
-    private long createCommunityPost(Tokens tokens) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/communities")
-                        .header(HttpHeaders.AUTHORIZATION, bearer(tokens.accessToken()))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "title": "uploads-gate",
-                                  "content": "gate regression"
-                                }
-                                """))
-                .andExpect(status().isCreated())
-                .andReturn();
-        return root(result).path("data").asLong();
-    }
-
-    /** POST /api/files → 응답의 첫 웹 경로({@code /uploads/{저장파일명}}). */
-    private String uploadCommunityFile(Tokens tokens, long postId, String usage, MockMultipartFile part)
+    /** POST /api/files → 응답의 첫 웹 경로({@code /uploads/{저장파일명}}). refType=USER (02 §15-4). */
+    private String uploadNonEditionFile(Tokens tokens, long refId, String usage, MockMultipartFile part)
             throws Exception {
         MvcResult result = mockMvc.perform(multipart("/api/files")
                         .file(part)
-                        .param("refId", String.valueOf(postId))
-                        .param("refType", "COMMUNITY")
+                        .param("refId", String.valueOf(refId))
+                        .param("refType", "USER")
                         .param("usage", usage)
                         .header(HttpHeaders.AUTHORIZATION, bearer(tokens.accessToken())))
                 .andExpect(status().isCreated())

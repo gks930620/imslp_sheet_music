@@ -79,6 +79,24 @@ public abstract class ApiIntegrationTestSupport {
         return "Bearer " + accessToken;
     }
 
+    /**
+     * 토큰 주인의 user id (02 §1 {@code GET /api/users/me}).
+     *
+     * <p><b>파일 모듈의 소유권 픽스처가 쓴다</b> — 2026-12-07 게시판 폐기 전까지는 "내가 쓴 게시글 id" 를
+     * ref 로 썼지만(02 §15-4), 게시판이 사라지므로 {@code refType=USER} + 내 id 로 갈아탔다.
+     * IDOR 계약(남의 것에 올리기·남의 것 지우기 403)은 그대로이고, 이제 <b>죽어가는 기능에 기대지 않는다.</b>
+     * id 를 하드코딩하지 않는 이유는 시드 계정 순서가 바뀌어도 테스트가 버티게 하기 위해서다.
+     */
+    protected long myUserId(Tokens tokens) throws Exception {
+        MvcResult result = mockMvc.perform(
+                        org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/users/me")
+                                .header(org.springframework.http.HttpHeaders.AUTHORIZATION, bearer(tokens.accessToken()))
+                                .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andReturn();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).path("data").path("id").asLong();
+    }
+
     @AfterEach
     void cleanupUploadedFiles() throws Exception {
         Path testUploadRoot = Path.of("build", "test-uploads").toAbsolutePath().normalize();

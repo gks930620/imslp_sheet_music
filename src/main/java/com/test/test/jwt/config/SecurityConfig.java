@@ -89,9 +89,9 @@ public class SecurityConfig {
                         // actuator는 health/info만 공개(헬스체크용). metrics 등 나머지는 인증 필요(anyRequest로 처리).
                         "/actuator/health", "/actuator/health/**", "/actuator/info",
                         // SPA 페이지 라우트 (HomeController가 index.html로 forward)
-                        "/login", "/signup", "/mypage", "/community/**",
-                        "/rooms", "/rooms/**",
-                        "/ws-chat", "/ws-chat/**",
+                        // 게시판·채팅방 열거는 2026-12-07 지웠다(02 §15-1) — 화면 셸은 SpaShellRequestMatcher 가
+                        // 이미 permitAll 하므로 열거를 지워도 200 셸이 유지된다(지금은 SPA 가 404 화면을 그린다).
+                        "/login", "/signup", "/mypage",
                         // OAuth2: 커스텀 시작점 + 스프링 표준 인가/콜백 엔드포인트
                         "/custom-oauth2/login/**", "/oauth2/**", "/login/oauth2/**"
                 ).permitAll()
@@ -102,30 +102,18 @@ public class SecurityConfig {
                         "/api/oauth2/**"
                 ).permitAll()
                 .requestMatchers(HttpMethod.GET,
-                        "/api/communities",
-                        "/api/communities/*",
-                        "/api/communities/*/comments",
                         "/api/files",
                         "/api/files/paths",
                         "/api/files/*/content"
                 ).permitAll()
                 .requestMatchers(
                         "/api/logout",
-                        "/api/users/me",
-                        "/api/rooms", "/api/rooms/**"
+                        "/api/users/me"
                 ).authenticated()
                 .requestMatchers(HttpMethod.POST,
-                        "/api/communities",
-                        "/api/communities/*/comments",
                         "/api/files"
                 ).authenticated()
-                .requestMatchers(HttpMethod.PUT,
-                        "/api/communities/**",
-                        "/api/comments/**"
-                ).authenticated()
                 .requestMatchers(HttpMethod.DELETE,
-                        "/api/communities/**",
-                        "/api/comments/**",
                         "/api/files/**"
                 ).authenticated()
                 // 화이트리스트 방식: 위에서 공개(permitAll) 경로를 명시했고,

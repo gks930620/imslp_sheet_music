@@ -17,8 +17,7 @@ import org.springframework.core.env.MapPropertySource;
  * <p><b>문제.</b> {@code spring.sql.init.mode: always} 는 매 기동 시드를 다시 실행한다.
  * 인메모리에서는 매번 빈 DB 라 문제가 없지만 파일 DB 에서는 전부 깨진다 —
  * {@code data-users.sql}(명시 id 1~111)은 PK 충돌로 <b>기동 자체가 실패</b>하고,
- * {@code data-comment.sql}(id 없음)은 매 기동 댓글이 중복 누적되며,
- * {@code data-rooms.sql}(선 DELETE)은 메시지가 있으면 FK 위반이 난다.
+ * id 없이 INSERT 하는 스크립트는 매 기동 같은 행을 중복 누적한다.
  *
  * <p><b>해법.</b> 스크립트를 멱등하게 고치는 대신(그건 원래 "새 DB 에 1회" 성격인 데모 데이터다)
  * <b>DB 파일이 이미 있으면 건너뛴다</b>. {@code never} 로 못 박지 않는 이유는 새로 만든 파일 DB 에

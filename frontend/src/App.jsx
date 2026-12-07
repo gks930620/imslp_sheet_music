@@ -6,12 +6,6 @@ import { HomePage } from "./pages/HomePage.jsx";
 import { LoginPage } from "./pages/LoginPage.jsx";
 import { SignupPage } from "./pages/SignupPage.jsx";
 import { MyPage } from "./pages/MyPage.jsx";
-import { CommunityListPage } from "./pages/CommunityListPage.jsx";
-import { CommunityDetailPage } from "./pages/CommunityDetailPage.jsx";
-import { CommunityWritePage } from "./pages/CommunityWritePage.jsx";
-import { CommunityEditPage } from "./pages/CommunityEditPage.jsx";
-import { RoomListPage } from "./pages/RoomListPage.jsx";
-import { RoomPage } from "./pages/RoomPage.jsx";
 import { NotFoundPage } from "./pages/NotFoundPage.jsx";
 import { SearchResultPage } from "./pages/sheetmusic/SearchResultPage.jsx";
 import { WorkDetailPage } from "./pages/sheetmusic/WorkDetailPage.jsx";
@@ -108,41 +102,6 @@ function App() {
             </ProtectedRoute>
           }
         />
-        <Route path="/community" element={<CommunityListPage />} />
-        <Route path="/community/detail" element={<CommunityDetailPage />} />
-        <Route
-          path="/community/write"
-          element={
-            <ProtectedRoute>
-              <CommunityWritePage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/community/edit"
-          element={
-            <ProtectedRoute>
-              <CommunityEditPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/rooms"
-          element={
-            <ProtectedRoute>
-              <RoomListPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/rooms/:roomId"
-          element={
-            <ProtectedRoute>
-              <RoomPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route path="/community/list" element={<Navigate to="/community" replace />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
