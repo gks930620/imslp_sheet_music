@@ -119,6 +119,7 @@ normalize(s):
 | movements | VARCHAR(500) | Y | 악장 구성(자유 문장) |
 | movement_page_guide | VARCHAR(500) | Y | 악장 페이지 안내(관리자 입력) |
 | collection_guide | VARCHAR(500) | Y | **2026-09-08 추가.** 수록곡 안내(01 §0-3, §2 F3-2). 곡 번호 기준 완성 문장이며 시드(`works.csv`)로 들어온다 — 출처는 `03_1차_큐레이션_곡목록.md` §10. **값이 비어 있지 않으면 그 곡은 "묶음 악보"** 다(03 §10-1) — 검색 항목의 `scopeNote`(02 §2-2)와 곡 상세의 수록곡 안내가 이 값 하나로 갈린다. `movement_page_guide`(쪽수 기준·추천 판본이 바뀌면 틀려짐)와 **별개 필드**다 |
+| description | VARCHAR(200) | Y | **2026-11-27 추가.** 곡 설명 — 우리가 직접 쓴 한국어 1~2문장(기획 `01` §18-4). 곡 상세에서 별칭 줄 아래·추천 판본 카드 위에 한 단락으로 보인다(02 §3-3). **길이 200 은 곧 API 상한**이다(02 §0-6) — 실제 원고 103곡은 52~126자(평균 90)라 1.6배 여유다. 더 길게 잡지 않는 이유는 화면에서 **받기 버튼을 밀어내지 않는 것**이 이 값의 조건이기 때문이다(기획 §18-4-2). 줄바꿈·링크·서식 없음. 시드(`works.csv`)로 들어오고 관리자가 §4-8 로 고친다. `collection_guide`(그 악보에 무엇이 들어 있나)와 **다른 칸**이다 — 이쪽은 곡 자체의 성격·난이도다 |
 | imslp_url | VARCHAR(500) | Y | **정규 형태 UNIQUE**(NULL 허용 — MySQL/H2 모두 NULL 중복 허용). 수집·시드 동일성 키. 정규 형태 = `https://imslp.org/wiki/` + 퍼센트 디코딩한 제목(공백→`_`) — `02_API_명세서.md` §6-1 |
 | hidden | BOOLEAN | N | 기본 false. 숨김이면 사용자 화면 어디에도 안 나옴 |
 | hidden_reason | VARCHAR(30) | Y | enum `HiddenReason`: `NOT_PIANO_SOLO`(피아노 대상 수집이 편성 불일치로 자동 숨김) / **`NOT_VIOLIN_ENSEMBLE`**(2026-09-23 신설 — 바이올린 대상 수집이 편성 불일치로 자동 숨김, §9-5). 관리자가 직접 숨기면 NULL. **null 이 아닌 값은 전부 "수집이 붙인 사유"라는 뜻**이다 — `reopenIfCrawlerHid` 가 이 성질(관리자 숨김은 항상 NULL)에 기대어 "수집이 숨긴 것만 수집이 푼다"를 판정한다(02 §6-11·§6-12) |
@@ -150,6 +151,14 @@ normalize(s):
 > 판정 전에도 관리자에게 "이걸 판정해서 세우면 된다"를 가리킨다. 배지에 `FREE` 문턱을 더하면 그 안내가 사라진다
 > (`RecommendCandidateBadgeIntegrationTest#badge_keeps_the_unjudged_rank_one_while_auto_assignment_skips_it` 가 이 한 가지를 명시적으로 못 박아
 > 뒷사람이 버그로 오해해 문턱을 더하지 않게 한다).
+
+> **큐레이션 노출 순서 열은 두지 않는다 — 두 번째 확인 (2026-12-07 senior-dev, 02 §3-1 정렬 4-b).**
+> 검색에서 "작곡가가 걸린 곡" 의 2순위 정렬이 기획 04 §4-A-3 의 **"큐레이션 노출 순서(입문 → 고급)"** 로 요구됐다.
+> 2026-09-08 에 인기곡 tie-breaker 로 같은 질문이 왔고 **`level` 로 대신한다**고 결정했다(03 §18, 근거 5개).
+> 그 근거는 이번에도 한 글자도 바뀌지 않았고 **오히려 세졌다**: ⑴ `seq` 는 `works.csv`(시드 103곡)에만 있고
+> **수집으로 들어온 수천 곡에는 영원히 없다** — 검색 결과의 모집단은 시드가 아니다. ⑵ 기획 문장 자신이 그 키를
+> "입문 → 고급" 으로 풀어 썼다. ⑶ 열을 만들면 엔티티가 바뀌어 Q클래스가 재생성된다(03 §17-5 의 드리프트 위험).
+> **그래서 `work` 에 새 컬럼이 없다 — 이번 변경의 스키마 영향은 0 이다.**
 
 ### 3-4. `work_alias` — 곡 별칭
 
@@ -528,6 +537,7 @@ else                                                        → UNKNOWN
 | aliases | `월광\|월광 소나타\|Moonlight Sonata\|…` — 03 은 쉼표 구분이지만 CSV 에서는 `\|` 로 옮긴다(제목 열의 쉼표와 헷갈리지 않게). 띄어쓰기만 다른 변형은 로더가 정규화 중복으로 자동 제거(03 §5-1) |
 | level | INTERMEDIATE |
 | imslp_url | `https://imslp.org/wiki/Piano_Sonata_No.14,_Op.27_No.2_(Beethoven,_Ludwig_van)` — 로더가 정규화 |
+| description | `세 악장을 모두 치면 15분쯤 되고, …` — **2026-11-27 추가**. 곡 설명 103곡(기획 `01` §18-4). 원고와 근거는 `곡설명_*.md`·`곡설명_전체.tsv`(작성 규칙 승인 2026-11-27). `work.description` 으로 적재하고, **이미 적재된 곡은 `DESCRIPTION` 1회 백필**이 채운다(아래 로더 규칙). CSV 행과 원고는 `imslp_url` 이 아니라 **곡 제목**으로 맞춘다 — TSV 의 `id` 는 로컬 DB 의 work id 이고 CSV 의 `seq` 와 다르다(예: 리틀 피아니스트 id 108 / seq 51). **제목 정규화 대조 결과(2026-11-27): 원고 103개가 CSV 행에 1:1 로 전부 맞고, 설명이 없는 행은 `seq 70 헝가리 무곡`(Brahms) 하나뿐이다** — 그 한 곡은 빈 칸으로 두고 planner 가 쓸지 정한다 |
 | collection_guide | `이 악보에는 왈츠 3곡이 들어 있어요 — …` — **2026-09-08 추가**. 03 §10 표의 문구 그대로(38곡), 단일 곡 12곡은 빈 칸. `work.collection_guide` 로 적재 |
 
 > **`seq`(큐레이션 노출 순서) 열은 읽지 않는다 — 컬럼으로도 두지 않는다 (2026-09-08 결정, senior-dev).**
@@ -541,7 +551,7 @@ else                                                        → UNKNOWN
 | 컬럼 | 타입 | NULL | 설명 |
 |---|---|---|---|
 | id | BIGINT PK | N | |
-| seed_type | VARCHAR(30) | N | enum `SeedType`: `COMPOSER / WORK / COLLECTION_GUIDE`(2026-09-08 추가 — §6 백필) `/ WORK_METADATA`(2026-09-23 추가 — §6 백필, title_ko null 5곡 결함) |
+| seed_type | VARCHAR(30) | N | enum `SeedType`: `COMPOSER / WORK / COLLECTION_GUIDE`(2026-09-08 추가 — §6 백필) `/ WORK_METADATA`(2026-09-23 추가 — §6 백필, title_ko null 5곡 결함) `/ DESCRIPTION`(2026-11-27 추가 — §6 백필, 곡 설명 103곡) |
 | natural_key | VARCHAR(500) | N | 작곡가 `name_original_normalized`, 곡 `imslp_url`(정규 형태) |
 | loaded_at | TIMESTAMP(6) | N | |
 
@@ -568,6 +578,11 @@ else                                                        → UNKNOWN
   3. 곡이 없든, 값이 이미 있든, 채웠든 — 결과와 무관하게 `seed_load(WORK_METADATA, …)` 기록을 남긴다(collection_guide 백필과 같은 이유). **자연키가 `imslp_url` 이라, CSV 주소가 다시 한번 바로잡혀 아직 한 번도 못 본 새 URL 이 생기면 그 URL 은 다음 기동에 스스로 채워진다** — 다만 **같은 URL 아래서 CSV 값 자체가 나중에 정정되는 경우는 못 잡는다**(이미 기록됐으므로 건너뛴다). 근본 원인(재수집이 기존 곡을 못 찾아 새 곡을 만드는 것 자체)은 이번 백필의 범위 밖이다 — 미결로 남긴다.
   4. **`catalog_numbers`는 이 백필에 넣지 않는다** — 수집이 `upsertWork` 에서 매 재수집마다 `addAliases(…, AliasSource.IMSLP)`·`addCatalogNumbers(…)`를 이미 호출해 원어 별칭·작품번호는 갱신되고 있다(원문 그대로 남는 한국어 제목·난이도·SEED 별칭과 달리, 이 둘은 "영원히 고아"가 아니다). CSV 표기와 IMSLP 파싱 표기가 정규화 후에도 다르게 보이면 근접 중복 항목이 늘 위험이 있어 제외한다.
   5. **`collection_guide` 는 이 백필에 넣지 않는다** — 바로 위 절의 백필이 모든 곡(38곡뿐 아니라 앞으로 생기는 곡도)에 대해 이미 제너릭하게 돈다.
+- **`description` 1회 백필 (2026-11-27 추가, `SeedType.DESCRIPTION`)** — `collection_guide`(2026-09-08) 와 **완전히 같은 상황**이다: 컬럼이 새로 생기는데 시드 곡 103개는 이미 적재돼 있어 `loadWorks()` 가 건너뛴다. 같은 패턴을 그대로 쓴다.
+  1. CSV 행의 `description` 이 비어 있지 않고, `seed_load(DESCRIPTION, imslp_url)` **기록이 없을 때만** 대상.
+  2. `imslp_url` 로 곡을 찾아 **`description` 이 NULL/공백일 때만** 채운다(`WorkEntity.fillDescriptionIfBlank`) — 관리자가 쓴 글은 덮지 않는다.
+  3. 곡이 없든, 값이 이미 있든, 채웠든 — 결과와 무관하게 기록을 남긴다. 다음 기동부터 no-op 이고, **관리자가 지운 설명이 되살아나지 않는다.**
+  4. ⚠️ **그래서 CSV 의 설명을 나중에 고쳐도 이미 채워진 곡에는 반영되지 않는다.** 문구 정정은 **관리 화면(§4-8)** 으로 한다 — 이 성질은 `collection_guide` 결함 정정(03 §35-2)에서도 그대로 문제가 된다.
 - 시드 곡은 `recommended_edition_id = NULL`, 판본 0개
 
 ---
@@ -982,3 +997,28 @@ ALTER TABLE work_recommendation_log DROP CONSTRAINT <cleared_reason 제약 이�
 -- 4) 확인: 자동 판정 1건 실행(assignRecommended) 뒤 근거 줄이 PRACTICE_TIER 로 저장되는지, 재선정 apply 1곡이 500 이 아닌지
 ```
 **안 하면**: 새 코드가 뜬 직후 자동 판정 일괄 실행(§5-11)과 재선정 apply 가 `CHECK` 위반 500.
+
+---
+
+## 10. 게시판·채팅방 테이블 폐기 (2026-12-07 senior-dev, 기획 `01` §19 · 02 §15)
+
+| 테이블 | 조치 | 어떻게 사라지나 |
+|---|---|---|
+| `community` | 폐기 | `CommunityEntity` 삭제 → `ddl-auto` 가 더 이상 만들지 않는다(로컬·테스트) |
+| `comment` | 폐기 | `CommentEntity` 삭제 |
+| `chat_room` | 폐기 | `RoomEntity` 삭제 |
+
+**남는 것 — 지우지 않는다**
+
+- **`files` 테이블과 `RefType.COMMUNITY` 상수.** 저장된 행이 그 값을 가리키고(`data-files.sql` 1건 + 운영 업로드분),
+  enum 상수 삭제는 `CHECK` 제약 마이그레이션(§9-5)을 부른다. 파일 모듈은 판본 PDF 가 올라타 있는 **공용 부품**이다(02 §15-3).
+- `users`·`user_roles`·`refresh` — 로그인·회원가입·마이페이지가 그대로 남는다(기획 §19-1).
+
+**🚨 적재 스크립트를 함께 고치지 않으면 로컬이 안 뜬다** (02 §15-4a):
+`src/main/resources/data-local.sql` 의 `INSERT INTO "COMMUNITY"`·`"COMMENT"`·`"CHAT_ROOM"` 블록과
+`src/test/resources/` 의 `data-community.sql`·`data-comment.sql`·`data-rooms.sql`(+ 테스트 yml 3줄)을
+**엔티티 삭제와 같은 변경에서** 지운다. 덤프는 매 기동 실행되는 유일한 진실이라, 없는 테이블에 INSERT 하면 기동이 죽는다.
+
+**운영 DB 의 `DROP TABLE` 은 이번 범위가 아니다.** §9 의 마이그레이션 대장 성격(비추가형)이고 **되돌릴 수 없는 데이터 삭제**라
+사람이 실행한다. 테이블을 남겨 둬도 코드가 읽지 않으므로 제품 동작에는 영향이 없다 — 배포 체크리스트에 올리고,
+한동안 지켜본 뒤 지운다(순서: 코드 배포 → 관찰 → `DROP`).

@@ -102,7 +102,7 @@
 ### 0-3. 인증·인가
 
 - 인증 방식은 기존과 동일(쿠키 `access_token` 또는 `Authorization: Bearer`).
-- **공개 API**(`/api/works/**`, `/api/composers/**`, `/api/editions/*/download`)는 `permitAll`.
+- **공개 API**(`/api/works/**`, `/api/composers/**`, `/api/editions/*/download`, `/api/editions/*/pages/*`)는 `permitAll`.
 - **관리 API** 는 전부 `/api/admin/**` 아래에 두고 `SecurityConfig` 에 `.requestMatchers("/api/admin/**").hasAuthority("ADMIN")` 한 줄로 막는다(역할 문자열이 `ROLE_` 접두 없이 저장되므로 `hasRole` 이 아니라 `hasAuthority`). 이후 `anyRequest().authenticated()` 유지.
 - 관리자 판별(프론트): `GET /api/users/me` 의 `data.roles` 에 `"ADMIN"` 포함 여부(기존 응답 그대로).
 - **존재하지 않는 `/api/…` 경로는 비로그인에게 404 가 아니라 401 이다**(`anyRequest().authenticated()`). 의도한 동작이다 — 인증 전에는 어떤 API 가 있는지 알려주지 않는다. 계약의 "없으면 404"(§0-2)는 **존재하는 API 의 리소스**에 대한 규칙이다. (2026-09-07 판정, 근거는 03 §14-1)
@@ -126,6 +126,8 @@
 | 판본 미리보기 PNG — 그 판본이 `RESTRICTED`/`UNKNOWN` | **404** (단 **ADMIN 인증이면 200**) |
 | 판본 미리보기 PNG — **그 곡이 `hidden = true`** (판정이 `FREE` 여도) | **404** (단 **ADMIN 인증이면 200**) |
 | 커뮤니티·사용자 파일 (`ref_type=COMMUNITY/USER`, 이미지·첨부) | 200 |
+
+*(2026-12-07 — 게시판은 폐기됐지만 이 표는 그대로다: 바이트 서빙은 **`ref_type` 만 보고 갈리고** 게시글의 존재를 묻지 않는다. 저장돼 있던 `COMMUNITY` 행은 계속 200 이고, 다만 **새로 생기지 않으며 삭제·재연결이 거부된다** — §15-4.)*
 | **판본 PDF** (`ref_type=EDITION` 의 PDF) | **404** — 판정이 `FREE` 여도 |
 | `files` 행이 없는 저장 파일명(고아 바이트·없는 이름) | **404** |
 
@@ -165,8 +167,8 @@
 
 ### 0-5. SPA 라우트 등록 방식 (확정)
 
-- `HomeController` 는 경로 열거를 버리고 **catch-all** 로 바꾼다: `GET /` 및 `GET /{첫세그먼트:^(?!api|uploads|assets|images|ws-chat|h2-console|swagger-ui|v3|actuator|oauth2|custom-oauth2|healthz|error)[^.]*}/**` → `forward:/index.html`. (점이 든 세그먼트 = 정적 파일은 제외. `/login/oauth2/**` 는 시큐리티 필터가 먼저 처리.) 새 화면을 추가할 때 HomeController 수정 불필요.
-- `SecurityConfig` 에는 화면 셸 GET 을 permitAll 로 명시 추가: `"/search", "/works/**", "/composers/**", "/admin", "/admin/**"`. (`/admin/**` 은 HTML 셸만 공개, 데이터는 `/api/admin/**` 이 막는다.) 기존 `/login, /signup, /mypage, /community/**, /rooms/**` 항목은 그대로.
+- `HomeController` 는 경로 열거를 버리고 **catch-all** 로 바꾼다: `GET /` 및 `GET /{첫세그먼트:^(?!api|uploads|assets|images|h2-console|swagger-ui|v3|actuator|oauth2|custom-oauth2|healthz|error)[^.]*}/**` → `forward:/index.html`. *(2026-12-07 — 제외 목록에서 `ws-chat` 을 뺐다: 채팅방 폐기로 그 이름이 가리키는 것이 없다. §15-2)* (점이 든 세그먼트 = 정적 파일은 제외. `/login/oauth2/**` 는 시큐리티 필터가 먼저 처리.) 새 화면을 추가할 때 HomeController 수정 불필요.
+- `SecurityConfig` 에는 화면 셸 GET 을 permitAll 로 명시 추가: `"/search", "/works/**", "/composers/**", "/admin", "/admin/**"`. (`/admin/**` 은 HTML 셸만 공개, 데이터는 `/api/admin/**` 이 막는다.) 기존 `/login, /signup, /mypage` 항목은 그대로. ⛔ **`/community/**`, `/rooms/**`, `/ws-chat*` 열거는 지운다 (2026-12-07, §15-1·§15-2)** — 화면 셸은 `SpaShellRequestMatcher` 가 이미 permitAll 하므로 열거를 지워도 200 셸이 유지된다.
 - 확정 라우트 표는 `docs/화면정의/00_공통_레이아웃_토큰.md` §8 에 반영했다.
 
 **2026-09-10 — 악기 구분이 붙은 뒤의 화면 라우트 (확정, 근거 `03_기술결정.md` §21).** 백엔드는 **한 줄도 바뀌지 않는다** — catch-all 과 `SpaShellRequestMatcher` 가 이미 임의의 첫 세그먼트를 셸로 넘긴다. 회귀 가드: `SectionRouteShellIntegrationTest`.
@@ -208,6 +210,7 @@
 | | `movements` | 500 |
 | | `movementPageGuide` | 500 |
 | | `collectionGuide` | 500 (2026-09-08 추가) |
+| | `description` | **200** (2026-11-27 추가 — 곡 설명. 01_ERD §3-3 컬럼과 같은 값) |
 | | `imslpUrl` | 500 |
 | §5-2·§5-3 판본 | `publisher` | 300 |
 | | `plateNumber` | 100 |
@@ -277,14 +280,15 @@
 | 메서드 | 경로 | 설명 | 화면 |
 |---|---|---|---|
 | GET | `/api/works/search` | 검색(작곡가 카드 + 곡 목록 + 필터 + 페이지) | 02 |
-| GET | `/api/works/popular` | 인기곡 N개 | 01, 02(0건) |
+| GET | `/api/works/popular` | 인기곡 N개 — **0건 화면 전용**(2026-11-27: 홈에서 빠졌다, 기획 01 §18-1) | 02(0건) |
 | GET | `/api/works/{id}` | 곡 상세(추천 판본·다른 판본·같은 작곡가 곡) | 03 |
 | GET | `/api/editions/{id}/download` | PDF 다운로드(1클릭) | 03 |
+| GET | `/api/editions/{id}/pages/{page}` | 판본의 한 쪽 이미지(JPEG) — 받기 전에 쪽 넘겨 보기(§14) | 03 |
 | GET | `/api/composers` | 작곡가 전체 목록(공개 곡 1개 이상, 가나다순) | 04-A |
-| GET | `/api/composers/featured` | 홈 작곡가 바로가기(곡 수 순 8명) | 01 |
+| ⛔ GET | `/api/composers/featured` | ~~홈 작곡가 바로가기(곡 수 순 8명)~~ — **폐기(2026-12-07), 서버에서 지웠다.** 그 주소는 이제 **400 `TYPE_MISMATCH`**(§3-6 · 03 §35-3) |  |
 | GET | `/api/composers/{id}` | 작곡가 상세 | 04-B |
 | GET | `/api/composers/{id}/works` | 작곡가의 곡 목록(정렬·필터·페이지) | 04-B |
-| GET | `/api/works/recent` | **최근 본 곡의 "지금 정보"**(브라우저가 든 id 목록 → 요약, §3-9) | 01 |
+| ⛔ GET | `/api/works/recent` | ~~최근 본 곡의 "지금 정보"~~ — **폐기(2026-11-27), 서버에서 지운다** (§3-9) |  |
 
 ### 회원 (USER — 로그인만 하면 된다, ADMIN 전용 아님) — 2026-09-20 신설 §10
 
@@ -335,7 +339,8 @@
 | POST | `/api/admin/crawl/jobs/{id}/resume` | 이어서 시작 / 일시 정지 즉시 재개 | 07-B |
 | POST | `/api/admin/crawl/jobs/{id}/retry-failed` | 실패한 것만 새 작업으로 | 07-B |
 
-기존 API(`/api/login`, `/api/logout`, `/api/users/me`, `/api/tokens/refresh`, 커뮤니티·채팅·파일)는 변경 없음.
+기존 API(`/api/login`, `/api/logout`, `/api/users/me`, `/api/tokens/refresh`, 파일)는 변경 없음.
+⛔ **커뮤니티·채팅 API 는 폐기 — 서버에서 지운다 (2026-12-07, 기획 `01` §19). 범위는 §15.**
 
 ---
 
@@ -465,12 +470,28 @@
 
 ### 3-1. `GET /api/works/search` — 검색
 
+> ⛔ **2026-11-27 개정 — 검색 기준 `in` 철회(기획 04 §0-5·§4-A, 주인 실사용 후 결정).** 검색은 **통합(옛 `ALL`) 하나**다.
+> | 무엇 | 어떻게 |
+> |---|---|
+> | 요청 `in` | **무시한다.** 400 을 내지 않고 **없는 것처럼** 처리한다 — 이미 공유된 `?in=TITLE` 링크가 살아 있어야 한다(04 §4-A-5). 프론트는 더 이상 보내지 않는다 |
+> | 응답 `in` | **없앤다.** 그릴 기준이 없는데 `"ALL"` 을 남기면 다음 사람이 "기준이 있나" 를 다시 묻는다 |
+> | 응답 `totalInAll` | **없앤다.** 0건의 "전체로 찾기" 출구([B])가 사라졌다(04 §4-A-4 — 0건은 필터/기존 안내 두 갈래) |
+> | 작곡가 카드 | **규칙 5 하나만 남는다.** "기준이 TITLE 이면 카드 없음" 분기 삭제 |
+> | 아래 본문의 **"검색 기준 `in`"** 절과 기준별 응답 표 | **이력**이다. 읽지 말고 이 상자를 따른다 |
+>
+> 계약 검증: `WorkSearchScopeRetiredIntegrationTest`(신설, Red) — `in` 무시·응답 두 필드 없음·카드가 `in` 과 무관.
+> 삭제: `WorkSearchScopeIntegrationTest`(기준별 좁히기 34건 — 없어진 기능). `WorkSearchApiIntegrationTest` 는 **손대지 않는다**(통합 검색 인수 조건이 전부 거기 있다).
+>
+> ✅ **작곡가가 걸린 결과의 정렬 — 2026-12-07 확정(senior-dev, 기획 04 §4-A-3 · §9 8-13).** 위 🚧 는 해소됐다.
+> 계약은 **정렬 규칙 4(두 갈래)** 와 **`matchedAlias` 규칙 6-0** 두 곳에 들어갔고, **스키마는 바뀌지 않는다**
+> (큐레이션 순서 열을 만들지 않는다 — 근거 03 §38-1, 선례 03 §18). 계약 검증: `WorkComposerMatchOrderingIntegrationTest`(신설, Red).
+
 **쿼리**
 
 | 이름 | 타입 | 필수 | 설명 |
 |---|---|---|---|
 | q | string | Y | 검색어. 공백만이면 400 `VALIDATION_ERROR`(field `q`). 최대 100자 |
-| in | `ALL \| TITLE \| COMPOSER` | N | **검색 기준 — 2026-09-10 신설**(기획 04 §4). 생략·빈 값·**알 수 없는 값 전부 `ALL`** 이고 **오류를 내지 않는다**(아래 관용 규칙). 대소문자 무시 |
+| ~~in~~ | — | — | ⛔ **철회(2026-11-27).** 무시한다 — 어떤 값이 와도 결과가 같고 오류도 아니다(위 상자) |
 | section | `PIANO \| VIOLIN \| ORCHESTRA` | N | 악기 구분 — §0-7. 생략 시 `PIANO`, 정의되지 않은 값은 400 |
 | level | string | N | 쉼표 구분 복수: `level=ELEMENTARY,INTERMEDIATE`. 지정 시 level NULL(미정) 곡 제외 |
 | pages | `LE10 \| 11_20 \| GE21` | N | 추천 판본 쪽수 구간(10 이하 / 11~20 / 21 이상). 지정 시 추천 판본 없는 곡 제외. 잘못된 값 400 |
@@ -484,14 +505,33 @@
 2. 단어마다 아래 **어느 하나에 부분 일치(LIKE %단어%)** 해야 하고, **모든 단어가 각각** 걸려야 한다(AND):
    곡 `title_ko_normalized` / `title_original_normalized` / 별칭 `alias_normalized`(EXISTS) / 작품번호 `catalog_value_normalized`(EXISTS) / 작곡가 `name_ko_normalized` / `name_original_normalized` / 작곡가 별칭 `alias_normalized`(EXISTS).
 3. `hidden = true` 곡 제외.
-4. **정렬**: 일치도 내림차순 → `download_count` 내림차순 → `id` 오름차순. 일치도(`qn` = 전체 검색어를 공백 없이 normalize 한 값):
+4. **정렬** — **작곡가가 걸렸는가로 두 갈래다**(2026-12-07 개정, 기획 04 §4-A-3). 일치도(`qn` = 전체 검색어를 공백 없이 normalize 한 값)는 양쪽에서 같은 값이다:
    - 3: `title_ko_normalized = qn` 또는 어떤 별칭 `alias_normalized = qn`
    - 2: `title_ko_normalized LIKE qn%` 또는 어떤 별칭 `LIKE qn%`
    - 1: 그 외
+
+   **4-a. 작곡가 카드가 없을 때**(`composerMatchCount == 0`) — **기존 그대로**:
+   일치도 DESC → `download_count` DESC → `id` ASC.
+
+   **4-b. 작곡가 카드가 있을 때**(`composerMatchCount >= 1`) — **두 묶음을 한 목록으로 잇는다**(소제목·구획 없음, 화면은 한 목록으로 그린다):
+
+   | 묶음 | 무엇이 여기 오나 | 그 안의 정렬 |
+   |---|---|---|
+   | **(가)** 먼저 | **그 검색어에 걸린 작곡가의 곡** (`work.composer_id` 가 규칙 5 의 작곡가 집합에 든 곡) | `download_count` DESC → **`level` ASC**(`BEGINNER→ELEMENTARY→INTERMEDIATE→ADVANCED`, **NULL 맨 뒤**) → `title_ko` ASC(**NULL 맨 뒤**) → `id` ASC. **일치도를 쓰지 않는다** |
+   | **(나)** 그 뒤 | 그 밖의 곡 (작곡가는 안 걸렸고 **곡 칸**으로 걸린 곡 — 예: 라흐마니노프의 〈쇼팽 주제에 의한 변주곡〉) | 4-a 와 **같다**: 일치도 DESC → `download_count` DESC → `id` ASC |
+
+   - **(가)는 (나)보다 전부 앞이다 — 페이지를 넘어가도 그렇다.** 정렬은 **SQL `ORDER BY` 하나**여야 한다(한 페이지를 뽑은 뒤 메모리에서 다시 세우면 2페이지부터 순서가 어긋난다).
+   - **묶음 판정은 "그 곡의 작곡가가 걸렸는가" 하나**다. 곡의 작곡가는 하나이므로 **같은 곡이 두 묶음에 걸리는 일이 없다**(기획이 요구한 "두 번 나오지 않는다"가 규칙 자체로 보장된다 — 중복 제거 코드가 필요 없다).
+   - 🚨 **(가)의 기준은 "카드 3장"이 아니라 "걸린 작곡가 전원"이다.** 카드는 최대 3명이지만 `composerMatchCount` 가 5면 **4·5번째 작곡가의 곡도 (가)** 다. 카드에 안 보이는 작곡가의 곡을 (나)에 두면 "작곡가는 다른데 제목에 이름이 든 곡"이라는 (나)의 뜻이 거짓이 된다.
+   - **`level` 이 기획의 "큐레이션 노출 순서(입문 → 고급)"다** — `work` 에 큐레이션 순서 열은 **없고, 만들지 않는다**(03 §38-1, 선례 §18: `seq` 는 시드 103곡에만 있고 수집 곡에는 영원히 없다). 기획 04 §4-A-3 자신이 그 키를 "입문 → 고급"으로 풀어 썼고, 난이도는 모든 곡이 갖는 값이다.
+   - **필터(`level`·`pages`·`downloadable`)·페이지는 그대로 목록에만 걸린다.** 카드는 필터와 무관하다(규칙 5).
 5. **작곡가 카드** `composers`: 모든 단어가 작곡가 `name_ko_normalized` / `name_original_normalized` / 작곡가 별칭 중 하나에 각각 부분 일치하고, 공개 곡이 1개 이상인 작곡가. 곡 수 많은 순 최대 3명, 전체 수는 `composerMatchCount`. 필터·페이지와 무관.
    - **`workCount` 는 "그 작곡가에게 등록된 공개 곡 전체 수"다 — 검색 필터·페이지와 무관하고, 같은 응답의 `works.totalElements` 와 일부러 다르다** (2026-09-08 명확화, 기획 §11-4). 두 숫자는 다른 질문의 답이다: 카드는 "작곡가 페이지에 가면 몇 곡이 있나", 목록은 "이 조건에 몇 곡이 걸렸나". 필터로 목록이 0건이 되어도 이 값은 그대로이며, 그때 카드는 결과가 아니라 **출구**다.
    - **계약은 바꾸지 않는다** — 숫자를 필터에 맞추면 카드를 눌러 들어간 작곡가 페이지의 곡 수와 어긋나 더 큰 거짓말이 된다(기획 §11-4-4). 두 숫자가 헷갈리는 문제는 **화면 문구**로 푼다("곡 24개"가 아니라 "등록된 곡 24개 모두 보기") — designer·frontend-dev 몫이고 API 는 그대로다.
 6. **`matchedAlias`**(항목별) — 구현 확정 규칙(2026-09-07, backend-dev 보고 반영):
+   0. **(선행 규칙, 2026-12-07 신설)** 그 곡이 **정렬 4-b 의 (가)** 이면 — 즉 카드가 떴고 그 곡의 작곡가가 걸린 작곡가이면 — **항상 `null`** 이다. 아래 1·2 를 계산하지 않는다.
+      - **왜**(기획 04 §4-A-3): 그 줄이 말하려는 것("왜 이 곡이 여기 있나")은 **카드가 이미 말했다.** 별칭 `쇼팽 녹턴` 때문에 "'쇼팽 녹턴'으로 찾음"이 붙으면 카드와 겹쳐 소음이다.
+      - **(나)의 곡과 카드 없는 검색은 아래 1·2 그대로다** — (나)가 왜 거기 있는지 사용자가 아는 유일한 단서다.
    1. 검색어가 **한 단어**이고 그 단어가 어떤 곡 별칭과 **정확히 같으면** 그 별칭 원문을 내려준다. (예: "월광" → `"월광"` — 곡 제목 "월광 소나타"가 그 단어를 포함해도 별칭 일치가 우선)
    2. 아니면 "주 필드"(곡 제목 2개·작곡가 이름·작곡가 별칭·작품번호)로 설명되지 않는 단어를 포함하는 곡 별칭 중 `id` 최소의 원문. 모든 단어가 주 필드로 설명되면 null. (예: "쇼팽 녹턴" → 녹턴 Op.9 의 제목·작곡가로 두 단어가 모두 설명되므로 null)
 7. `unfilteredTotal`: 필터(level/pages/downloadable) 없이 검색어만 적용한 곡 수 — "21곡 중 8곡".
@@ -544,15 +584,16 @@
 ```json
 { "success": true, "message": "성공", "data": {
   "q": "월광",
-  "in": "ALL",
   "composers": [ { "id": 4, "nameKo": "베토벤", "nameOriginal": "Beethoven, Ludwig van", "workCount": 5 } ],
   "composerMatchCount": 1,
   "unfilteredTotal": 1,
-  "totalInAll": null,
   "works": { "content": [ WorkSummaryDTO… ], "page": 0, "size": 20, "totalElements": 1, "totalPages": 1, "first": true, "last": true }
 } }
 ```
+*(2026-11-27 — `in`·`totalInAll` 이 응답에서 빠졌다. 위 상자 참조.)*
 `composers[]` 항목 = `ComposerCardDTO { id, nameKo, nameOriginal, workCount }`. 범위 밖 페이지는 200 + 빈 `content`.
+
+**작곡가가 걸린 결과 인수조건(기획 04 §4-A-3, 2026-12-07 신설 — `WorkComposerMatchOrderingIntegrationTest`)**: 카드가 뜬 검색에서 ① (가)의 곡 전부가 (나)의 곡 전부보다 앞이다 ② (가) 안은 다운로드 → 난이도 → 가나다 ③ (가)에서는 별칭 전방일치가 순서를 끌어올리지 못한다(일치도 미사용) ④ (나) 안은 일치도 → 다운로드 ⑤ (가)의 `matchedAlias` 는 전부 null, (나)는 기존 규칙 ⑥ 작곡가와 별칭에 모두 걸린 곡이 **한 번만** 나온다 ⑦ 카드에 못 든 4번째 작곡가의 곡도 (가)다 ⑧ `size=3` 으로 쪼개 이어 붙인 순서가 한 페이지 순서와 같다.
 
 **인수조건 매핑(테스트가 검증할 것)**: "월광"→소나타 14번 / "엘리제를 위하여"·"엘리제"·"Für Elise"·"fur elise" 동일 곡 / "쇼팽 녹턴"→쇼팽 곡만 / "Chopin"="쇼팽" / "Op.27 No.2"="op 27 no 2"="op27no2" / "BWV 846"="BWV846" / "K.545"="K545" / 대소문자 무시 / "녹" 부분 일치 / 숨김 곡 미노출 / 필터 3종 / 20개 페이지.
 
@@ -590,6 +631,7 @@
 | section | `PIANO\|VIOLIN\|ORCHESTRA` | **2026-09-10 추가.** 이 곡이 속한 구분(§0-7). 화면은 주소의 구분과 다르면 **그 구분으로 전환해** 보여준다(기획 04 §1-4) — "찾을 수 없음" 으로 보내지 않는다. *1차에는 전부 `PIANO` 라 실제로 갈리지 않지만, 규칙과 계약은 지금 정한다* |
 | aliases | string[] | 원문, id 순. 0개면 `[]`(줄 생략은 화면) |
 | compositionYear, musicalKey, movements, movementPageGuide | string\|null | |
+| description | string\|null | **2026-11-27 추가.** 곡 설명 — 우리가 직접 쓴 한국어 1~2문장(기획 `01` §18-4). **최대 200자**, 줄바꿈·링크·서식 없는 한 단락. 화면은 별칭 줄 아래·추천 판본 카드 위에 그대로 그린다(03_곡상세). null/공백이면 **줄 자체를 만들지 않는다**(설명이 없는 곡이 있다 — "설명 준비 중" 같은 자리 문구도 두지 않는다). `collectionGuide`(그 악보에 무엇이 들어 있나)와 다른 값이다 — 이쪽은 곡 자체가 어떤 음악이고 얼마나 어려운가다. **검색 카드(§2-2)에는 싣지 않는다** |
 | collectionGuide | string\|null | **2026-09-08 추가.** 수록곡 안내(기획 §2 F3-2, 03 §10). 곡 번호 기준 완성 문장을 **그대로** 내려준다(서버가 조립하지 않는다). null/공백이면 화면에서 줄 생략. 이 값이 있는 곡이 **묶음 악보**이고, §2-2-1 `scopeNote.codes` 의 `COLLECTION` 판정 근거다 |
 | imslpUrl | string\|null | "출처: IMSLP — 원본 페이지 보기" |
 | composerImslpUrl | string\|null | |
@@ -640,7 +682,8 @@
   "catalogNumbers": ["Op.27 No.2"], "level": "INTERMEDIATE", "status": "READY",
   "aliases": ["월광", "월광 소나타", "Moonlight Sonata"],
   "compositionYear": "1801", "musicalKey": "C-sharp minor", "movements": "3 movements", "movementPageGuide": "1악장 1쪽 · 2악장 6쪽 · 3악장 9쪽",
-  "collectionGuide": "이 악보에는 3개 악장이 들어 있어요 — 흔히 아는 느린 선율은 1악장이에요. 3악장은 훨씬 어려워요(고급)",
+  "description": "세 악장을 모두 치면 15분쯤 되고, 느리고 어두운 1악장이 가장 널리 알려져 있어요. 느려서 쉬울 것 같지만 소리를 고르게 다루기가 어려워, 격렬한 3악장보다 쉽다고 보기 어렵다는 평이 많아요.",
+  "collectionGuide": "이 악보에는 3개 악장이 들어 있어요 — 흔히 아는 느린 선율은 1악장이에요",
   "imslpUrl": "https://imslp.org/wiki/Piano_Sonata_No.14,_Op.27_No.2_(Beethoven,_Ludwig_van)",
   "composerImslpUrl": "https://imslp.org/wiki/Category:Beethoven,_Ludwig_van",
   "recommendedEdition": { "id": 301, "kind": "COMPLETE_SCORE", "scope": "COMPLETE", "movementNumber": null, "sectionLabel": null,
@@ -770,8 +813,13 @@
 { "data": { "total": 25, "composers": [ { "id": 1, "nameKo": "그리그", "nameOriginal": "Grieg, Edvard", "birthYear": 1843, "deathYear": 1907, "workCount": 1 } ] } }
 ```
 
-### 3-6. `GET /api/composers/featured?limit=8`
-공개 곡 수 많은 순(동률 name_ko 순) `limit`(기본 8, 최대 20). `data: ComposerCardDTO[]`(`id, nameKo, nameOriginal, workCount`).
+### ⛔ 3-6. `GET /api/composers/featured` — **폐기 (2026-12-07, 서버에서 지운다)**
+
+> **판정(senior-dev, §36-3 의 "판단 기한" 을 닫는다)**: **지운다.** 2026-11-27 에 "홈에서 빠져 호출자가 0" 이 됐고, 한 라운드를 지켜본 뒤에도 쓰는 화면이 **0개**다(프론트 전수 확인: `App.*.test.jsx` 의 fetch 목 2건뿐 — 화면 코드는 한 곳도 부르지 않는다).
+> **근거** ① 홈이 "검색창 하나" 로 확정됐고(기획 `01` §18-1) 기획 어디에도 이 데이터가 다시 설 자리가 없다. ② "작곡가 둘러보기" 는 `/api/composers`(전체 목록, §3-5)로 **이미 산다** — featured 는 같은 데이터의 상위 8명일 뿐인 **중복 창구**다(둘러보기 기능이 사라지는 게 아니다). ③ 유지 비용이 0 이 아니다: 공개 엔드포인트는 인가·구분(`section`)·정렬 계약을 계속 지켜야 하고, 그걸 지키는 테스트 4건이 매 실행 돈다. **공개 표면적은 줄이는 쪽이 기본값**이다. ④ 되살리는 비용은 작다(`ComposerQueryService.featured` 는 10여 줄이고 git 이력에 남는다). ⑤ 선례 `/api/works/recent`(§3-9)와 같은 처리다 — 다른 점은 "기획이 폐기라고 말했는가" 였고, 그 공백을 메우는 것이 여기 적은 판정이다.
+> **지우는 범위**: `ComposerController.featured` · `ComposerQueryService.featured`(와 그것만 쓰는 쿼리) · 테스트 3곳(`ComposerApiIntegrationTest` featured 2건, `SectionScopeIntegrationTest` §3-6 1건, `PublicReadApiWithoutTestTransactionIntegrationTest` 1줄 — **senior-dev 가 이미 지웠다**). `ComposerCardDTO` 는 **남긴다**(검색 작곡가 카드가 쓴다).
+> 🚨 **지운 뒤 그 주소의 답은 404 가 아니라 400 `TYPE_MISMATCH` 다 — 받아들인다**(2026-12-07 판정, 03 §35-3). 문이 사라지면 그 주소가 §3-7 `GET /api/composers/{id}` 에 걸려 `id="featured"` 파싱에서 걸린다. **처음 이 자리에 적었던 "404" 는 내가 틀린 것이다** — 같은 상황을 이미 §35-3 에서 "알고 받아들인다" 로 판정하고 `{id:\d+}` 정규식 해법을 비용·위험으로 기각해 뒀는데, 그 판정과 어긋나게 적었다. 404 로 바꾸면 **곡 상세(`/api/works/abc` → 400 `TYPE_MISMATCH`, `WorkDetailApiIntegrationTest` 가 잠금)와 갈라져** 같은 모양의 잘못된 주소에 제품이 두 가지로 답한다 — 두 줄 고쳐 일관성을 잃는 거래다.
+> **계약 검증**: `ComposerApiIntegrationTest.featured_handlerIsGone` — `GET /api/composers/featured` 가 **400 + `errorCode=TYPE_MISMATCH`**. 이 errorCode 자체가 "핸들러가 사라졌다" 의 증거다(`/featured` 매핑이 남아 있으면 200, 경로가 통째로 없으면 비로그인 401 이다).
 
 ### 3-7. `GET /api/composers/{id}` — 작곡가 상세
 404 없는 id. 공개 곡 0개여도 200(화면이 빈 상태 표시).
@@ -789,7 +837,22 @@
 
 응답: `{ "unfilteredTotal": 24, "works": PageResponse<WorkSummaryDTO> }`. 404 없는 작곡가. 숨김 곡 제외.
 
-### 3-9. `GET /api/works/recent?ids=23,21,22&section=PIANO` — 최근 본 곡의 "지금 정보" (2026-09-20 신설)
+### ⛔ 3-9. `GET /api/works/recent` — **폐기 (2026-11-27)**
+
+> **최근 본 곡 기능이 폐기됐다**(기획 `01` §18-1·§18-2 · `05` §4-0 — 홈이 검색창 하나가 되면서 이 기능이 설 자리를 잃었다).
+> **이 문은 계약에서 내린다 — 서버에서 지운다.** 쓰는 화면이 없는 공개 API 를 남겨 두면 다음 사람이 "이건 뭐지" 를 다시 묻고,
+> 폐기된 기능이 코드로는 살아 있어 되살아날 틈이 된다.
+>
+> | 지울 것 | 어디 |
+> |---|---|
+> | 컨트롤러·서비스·쿼리 | `WorkController` 의 `/api/works/recent` 와 그 뒤 경로(backend-dev) |
+> | 화면의 호출·저장 | `HomePage` 의 최근 본 곡 영역, `WorkDetailPage` 의 `rememberRecentWork`, `lib/recentWorks.js` 의 읽기·저장(frontend-dev — 03 §34-2) |
+> | 테스트 | `RecentWorksApiIntegrationTest` **삭제함**, `PublicReadApiWithoutTestTransactionIntegrationTest` 의 recent 한 건 **삭제함**, `HomePage.recentWorks.test.jsx` **삭제함** (senior-dev, 2026-11-27) |
+>
+> **브라우저에 이미 쌓인 기록은 지운다** — 03 §34-2(화면을 한 번 열면 `localStorage` 의 `sheetmusic.recentWorks` 가 사라진다).
+> 아래 원문은 **이력**이다.
+
+### (이력) 3-9. `GET /api/works/recent?ids=23,21,22&section=PIANO` — 최근 본 곡의 "지금 정보" (2026-09-20 신설, 2026-11-27 폐기)
 
 브라우저가 저장한 **곡 id 목록**을 주면 **지금의 요약**을 돌려준다. 기획 05 §4-2 의 두 요구가 이 한 문으로 닫힌다: "보이는 정보는 저장한 순간의 것이 아니라 **지금의 것**", "내려간 곡은 **보이지 않는다**(눌러서 404 를 만나지 않는다)".
 
@@ -905,6 +968,7 @@ GET /api/works/recent?ids=23,21,999&section=PIANO
   "composer": { "id": 4, "nameKo": "베토벤", "nameOriginal": "Beethoven, Ludwig van", "deathYear": 1827, "nameKoMissing": false },
   "catalogNumbers": ["Op.27 No.2"], "aliases": ["월광", "Moonlight Sonata"], "level": "INTERMEDIATE",
   "compositionYear": "1801", "musicalKey": "C-sharp minor", "movements": "3 movements", "movementPageGuide": null,
+  "description": "세 악장을 모두 치면 15분쯤 되고, 느리고 어두운 1악장이 가장 널리 알려져 있어요.",
   "collectionGuide": "이 악보에는 3개 악장이 들어 있어요 — 흔히 아는 느린 선율은 1악장이에요",
   "imslpUrl": "https://imslp.org/wiki/Piano_Sonata_No.14,_Op.27_No.2_(Beethoven,_Ludwig_van)",
   "hidden": false, "hiddenReason": null, "section": "PIANO",
@@ -1068,6 +1132,7 @@ GET /api/works/recent?ids=23,21,999&section=PIANO
 { "composerId": 4, "titleKo": "월광 소나타", "titleOriginal": "Piano Sonata No.14, Op.27 No.2",
   "catalogNumbers": ["Op.27 No.2"], "aliases": ["월광", "Moonlight Sonata"], "level": "INTERMEDIATE",
   "compositionYear": "1801", "musicalKey": "C-sharp minor", "movements": "3 movements", "movementPageGuide": "1악장 1쪽 · 2악장 6쪽",
+  "description": "세 악장을 모두 치면 15분쯤 되고, 느리고 어두운 1악장이 가장 널리 알려져 있어요.",
   "collectionGuide": "이 악보에는 3개 악장이 들어 있어요 — 흔히 아는 느린 선율은 1악장이에요",
   "imslpUrl": "https://imslp.org/wiki/Piano_Sonata_No.14,_Op.27_No.2_(Beethoven,_Ludwig_van)", "hidden": false,
   "section": "PIANO" }
@@ -1078,6 +1143,7 @@ GET /api/works/recent?ids=23,21,999&section=PIANO
 | titleOriginal 공백 | 400 field `titleOriginal` "원어 제목을 입력해 주세요" |
 | titleKo 공백 | **허용**(보완 필요가 됨). 저장 시 null 로 정규화 |
 | level 은 null 허용 | |
+| **description 공백/누락 (2026-11-27 신설)** | **허용**(null 로 저장, 앞뒤 공백 제거). **최대 200자**, 넘으면 400 field `description` "200자를 넘을 수 없어요"(§0-6). ⚠️ **화면은 `maxLength` 로 자르지 않는다**(03 §37-1) — 잘린 설명은 틀린 설명이라, 초과를 보여 주고 저장만 막는다. 그래서 **이 400 경로는 화면 밖(API 직접 호출)의 마지막 방어선**이고 살아 있어야 한다. 시드가 103곡을 채우지만 **고치는 유일한 경로가 여기**다 — 시드 백필은 비어 있을 때만 채우므로(01_ERD §6) CSV 를 고쳐도 이미 들어간 설명은 바뀌지 않는다 |
 | collectionGuide 공백/누락 | **허용**(null 로 저장). 최대 500자, 넘으면 400 field `collectionGuide`(§0-6 길이 표에 함께 넣는다). 시드가 채우는 값이지만 수집으로 들어온 곡·오타 수정을 위해 관리자도 편집할 수 있다(2026-09-08 추가) |
 | **section 공백/누락(2026-09-23 신설)** | **허용 — `PIANO`.** 엔티티 기본값과 같은 규칙(`Section.from`, 02 §0-7 과 같은 파서를 재사용 — 대소문자 무시). 자세한 것은 §4-8-1 |
 | **section 이 정의되지 않은 값** | **400 `BUSINESS_RULE_VIOLATION`** field `section` — §0-7 의 공개 API `section` 파라미터와 같은 취급(조용히 다른 구분으로 저장되면 안 된다) |
@@ -1085,7 +1151,7 @@ GET /api/works/recent?ids=23,21,999&section=PIANO
 | aliases/catalogNumbers 안 정규화 중복 | 하나만 저장. 다른 곡과 겹치는 별칭은 허용(경고는 §4-10) |
 | hidden=true 로 바꾸면 | hiddenReason 는 null(관리자 숨김). 수집 숨김 곡을 hidden=false 로 바꾸면 hiddenReason 도 null |
 응답 `data`: `AdminWorkDetailDTO`(`section` 포함, §4-8-1). 별칭·작품번호는 **전체 교체**(기존 SEED/IMSLP 별칭도 목록에 없으면 삭제; 목록에 남아 있으면 source 유지).
-`collectionGuide` 도 전체 교체 대상이며 **응답에 그대로 실려 돌아온다**(§4-7) — 화면은 상세 응답으로 폼을 채우고 그 폼을 되돌려 보내면 값이 보존된다.
+`collectionGuide` 와 **`description`(2026-11-27)** 도 전체 교체 대상이며 **응답에 그대로 실려 돌아온다**(§4-7) — 화면은 상세 응답으로 폼을 채우고 그 폼을 되돌려 보내면 값이 보존된다.
 **규칙(2026-09-08 추가): 이 문서의 저장 요청 DTO 에 있는 필드는 같은 리소스의 상세 응답 DTO 에도 있어야 한다.**
 전체 교체 방식에서 응답에 없는 필드는 화면이 왕복시킬 수 없어 **저장할 때마다 지워진다**. §4-3/§4-4(작곡가)·§5-4/§5-2(판본)는 대조 완료 — 빠진 필드 없음.
 
@@ -1974,8 +2040,8 @@ API 응답 필드는 바뀌지 않는다(`publishYear` 는 계속 `int | null`).
 
 | 화면 | 호출 |
 |---|---|
-| 홈 `/piano` | `GET /api/works/popular?section=PIANO&limit=10`, `GET /api/composers/featured?section=PIANO&limit=8` |
-| 검색 결과 `/piano/search` | `GET /api/works/search?section=PIANO&q&in&level&pages&downloadable&page` — **URL 쿼리를 그대로 전달하되 `in=ALL` 은 생략하고, 화면 전용 `from` 은 보내지 않는다.** 0건 [C] 의 인기곡 5개는 `popular?section=PIANO&limit=5` |
+| 홈 `/piano` | **호출 없음**(2026-11-27, 기획 01 §18-1 — 검색창·한 줄 설명·예시 칩 4개뿐이다. 인기곡·작곡가·최근 본 곡 영역이 빠졌다) |
+| 검색 결과 `/piano/search` | `GET /api/works/search?section=PIANO&q&level&pages&downloadable&page` — **URL 쿼리를 그대로 전달하되 화면 전용 `from` 과 철회된 `in` 은 보내지 않는다**(2026-11-27). 0건(필터 없음)의 인기곡 5개는 `popular?section=PIANO&limit=5` |
 | 곡 상세 `/piano/works/:id` | `GET /api/works/{id}` — **`section` 을 보내지 않는다.** 응답 `section` 이 주소의 구분과 다르면 그 구분 주소로 **replace 이동**(기획 04 §1-4) |
 | 작곡가 목록 / 상세 | `GET /api/composers?section=PIANO` / `GET /api/composers/{id}?section=PIANO` + `GET /api/composers/{id}/works?section=PIANO&sort&…` |
 | **준비 중 안내 `/violin`·`/orchestra`** | **호출 없음.** 고정 문구·고정 출구 2개뿐이라 로딩·에러 상태가 존재하지 않는다(화면정의 08 §2 상태표) |
@@ -1984,7 +2050,7 @@ API 응답 필드는 바뀌지 않는다(`publishYear` 는 계속 `int | null`).
 
 | 화면 | 호출 |
 |---|---|
-| 홈 | `GET /api/works/popular?limit=10`, `GET /api/composers/featured?limit=8` (독립 요청, 각각 실패 처리) |
+| 홈 | **호출 없음** — 검색창 + 예시 칩 4개뿐이다(기획 `01` §18-1, 2026-11-27 확정). ⛔ 옛 `popular?limit=10` + `composers/featured?limit=8` 두 요청은 홈에서 철회됐고 `featured` 는 서버에서 **지워졌다**(§3-6). 인기곡은 **0건 화면 전용**으로만 산다(아래 행) |
 | 검색 결과 | `GET /api/works/search?q&level&pages&downloadable&page` — URL 쿼리 그대로 전달. 0건 화면의 인기곡 5개는 `popular?limit=5` |
 | 곡 상세 | `GET /api/works/{id}` 1회(같은 작곡가 곡 포함). 다운로드는 `<a href={downloadUrl} download>` — **fetch 로 blob 받지 않는다**(큰 파일 메모리·진행 표시 없음). **실패 감지: 클릭할 때 같은 주소로 `HEAD` 를 한 번 보내고(§3-4), 응답이 실패거나 네트워크 오류면 버튼 아래 InlineAlert danger** (2026-09-07 변경 — 이전의 "10초 자동 복귀" 로는 실패를 알 수 없어 인수조건이 구현되지 않았다. 03 §12) **2026-09-21 — 이 클릭 처리는 공용 훅 `useDownloadStart`(03 §28) 하나다. 내 악보 "다시 받기" 와 같은 코드를 쓴다: 진행 중 `aria-disabled`, 재클릭은 HEAD 를 더 보내지 않으며, 클릭 후 10초가 지나면 잠금만 풀고(실패로 치지 않는다) 늦게 온 응답은 버린다.** |
 | 작곡가 목록 / 상세 | `GET /api/composers` / `GET /api/composers/{id}` + `GET /api/composers/{id}/works?sort&…` |
@@ -2504,3 +2570,196 @@ receivedDownloadable                                    → RECOMMENDATION_CHANG
 **구현(한 규칙, 두 경로)**: 곡 상세(§4-7)와 판본 단건(§5-4)이 **같은 함수** `EditionDtoAssembler.candidateOf` 를 쓴다. 단건 경로는 전에 `order by imslp_download_count desc` + `Pageable` 로 **SQL 이 1위를 골랐는데**, 새 순위의 계층은 `publisher`·`imageType`·연도·라이선스의 함수라 SQL 로 쓸 수 없다. 그래서 **DB 는 문턱만 거르고(전체·전곡·파일 있음 — 실데이터에서 곡당 1~3행) 순위는 Java 한 곳에서** 매긴다. 03 §16-1("판본 70개를 전량 읽지 말라")은 지켜진다 — 파일 없는 판본은 읽지 않는다.
 
 **계약 검증**: `RecommendCandidateBadgeIntegrationTest` (6건) — ① 배지가 순위 1위 ② 단건 조회 `isCandidate` 가 곡 상세 배지와 일치 ③ 배지와 자동 지정이 같은 판본 ④ **1위가 판정 전이면 갈라진다(의도된 차이)** ⑤ 파일 있고 다운로드 1위인 자필 원고도 배지가 아니다(월광 사례) ⑥ 파일이 없으면 배지는 null 이고 공개 `imslpCandidateEdition` 이 같은 1위를 가리킨다.
+
+
+---
+
+## 14. 판본 쪽 이미지 — 받기 전에 악보를 쪽마다 넘겨 본다 (2026-11-27 senior-dev)
+
+주인 피드백: "악보 크게보기가 맨 첫장만 보인다. 다음장·이전장 미리보기가 있어야 한다." 받기 전에 확인하는 것이 서비스의 약속
+("고민 없이 바로 연습")과 직결되는데 1쪽만 보고는 판단이 안 된다. 방식 비교와 버린 이유는 `03_기술결정.md` §33. **스키마(01_ERD) 변경 없음.**
+
+### 14-1. `GET /api/editions/{id}/pages/{page}`
+
+| 항목 | 값 |
+|---|---|
+| 인증 | **없다(공개)** — `permitAll`(GET 만. HEAD·그 밖의 메서드는 §0-3 대로 비로그인 401). 받기 전에 보는 기능이라 로그인을 요구할 수 없다 |
+| `page` | **1부터.** 1 = 첫 쪽. 화면의 "3/13쪽" 과 같은 숫자라 변환이 없다(`pageCount` 도 1부터 센 총 쪽수). 정수는 `long` 으로 읽는다 |
+| 성공 | **200**, `Content-Type: image/jpeg`, 본문 = 그 쪽의 JPEG. **JSON 래퍼를 쓰지 않는다**(`<img src>` 가 직접 문다 — `/uploads` 와 같다, §0-4) |
+| 이미지 | **폭을 1200px 에 맞춘다**(단 높이가 2400px 을 넘으면 높이가 배율을 정한다 → 폭은 1200 미만), RGB, JPEG 품질 0.80. **"원본보다 키우지 않는다" 는 규칙은 없다**(2026-11-27 정정, 03 §33-2a — PDF 쪽 크기 pt 는 래스터 해상도가 아니다). 실측: A4(595×842pt) → **1200×1697**, 스캔(720×937pt) → **1200×1559** |
+| 응답 헤더 | `X-Page-Count: 13` — **실제 PDF 의 쪽수**(항상 있다. `pageCount` 가 null 인 판본의 화면이 이 값을 쓴다). `ETag: "p<pdfFileId>-<page>-v1"`. `Cache-Control: private, no-cache`. `Content-Disposition: inline` |
+| 다운로드 수 | **올리지 않는다.** 미리보기는 "받음" 이 아니다(§3-4 의 카운터는 그 문에서만) |
+
+**요청 예**: `GET /api/editions/302/pages/5` → 200, `image/jpeg`, `X-Page-Count: 13`.
+
+**응답 크기·시간 (2026-11-27 실측, 로컬 — 화면이 로딩 처리를 설계하는 근거)**
+
+| 판본 유형 | 출력 | JPEG 1장 | 첫 쪽(캐시 미스) | 다음 쪽 |
+|---|---|---|---|---|
+| 조판본(벡터) A4 13쪽 | 1200×1697 | 283~363KB | 0.6초 | 0.2~0.6초 |
+| 고해상도 스캔(내장 6154×8000) 14쪽 | 1200×1559 | 319~383KB | **4.1초** | **2.4~4.1초** |
+| 보통 스캔 9쪽 | 1200×1698 | 337~533KB | 0.3초 | 0.2~0.3초 |
+
+**고해상도 스캔은 쪽마다 2~4초가 든다** — 폭을 1200으로 올려서 그런 것이 아니라(720px 로 깎아도 같은 3초다) 원본 이미지를
+디코딩하는 비용이다(03 §33-2a). 캐시에 올라간 쪽과 304 는 즉시다. 화면은 **첫 요청에 로딩 표시를 바로 띄우고**(지연 없이),
+다음 쪽 프리페치로 넘김 지연을 가린다(§14-3).
+
+#### 오류 — **본문 없이**(`/uploads` 와 같은 모양이라 `<img onerror>` 가 한 가지로만 분기한다. 단 `abc` 의 400 만 기존 JSON)
+
+| 상황 | 상태 |
+|---|---|
+| 판본 없음 | 404 |
+| 판본에 PDF 가 없음(`pdfFileId` null, 정보만 있는 판본) | 404 |
+| `page` < 1, `page` > 상한(아래), 아주 큰 수(`9999999999`) | **404** — "그 쪽은 없다". 400 이 아니다: 범위는 요청의 문법이 아니라 리소스의 존재 문제이고, `<img>` 가 한 가지 실패(`onerror`)만 다루게 하려는 것이다 |
+| **게이트에 걸림**(아래) | **404** — 403 이 아니다. 판정이 안 끝났다는 사실도 이 경로로는 알려주지 않는다(`/uploads` 와 같다) |
+| `page` 가 숫자가 아님(`abc`) | **400** `TYPE_MISMATCH` — 기존 §0-2 규칙 그대로(본문 있음) |
+| 렌더 동시 상한 초과로 5초 안에 자리를 못 얻음 | **503** + `Retry-After: 2`, 본문 없음. 화면은 `onerror` 로 "다시 시도" |
+| PDF 바이트를 못 읽음 / 렌더 실패 | **503**, 본문 없음 (§3-4 의 `FILE_UNAVAILABLE` 과 같은 뜻 — 서버 문제) |
+
+**쪽 번호 상한**: `edition.pageCount` 가 있으면 그 값 이하, 그리고 **실제 PDF 쪽수 이하** — 둘 중 작은 쪽.
+- `pageCount` = null → **실제 PDF 쪽수가 상한**. 쪽 넘기기는 동작하고 총 쪽수는 `X-Page-Count` 로 안다.
+- `pageCount` 가 PDF 보다 작게 적혀 있으면(관리자가 손으로 고친 값) 그 값이 상한이다 — 화면이 `pageCount` 로 "n/총" 을 그리므로
+  서버가 그 너머를 주면 화면과 어긋난다. 어긋난 값은 관리자가 고친다(§5-3).
+- `page` > `pageCount` 인 요청은 **PDF 를 열지 않고** 404 로 끝낸다(남용 방어).
+
+#### 게이트 — `/uploads` 미리보기(§0-4 표)와 **같은 규칙** + 독주곡
+
+쪽 이미지는 **그 악보의 내용 그 자체**다. 1쪽 썸네일을 막는 이유가 13쪽 전부에 그대로 적용되고, 오히려 더 크게 적용된다
+(전체를 다 보여주는 것은 사실상 재배포다 — 기획 `02_저작권_판정_지침` A-4: 책임은 **우리 도메인이 그 바이트를 주느냐**로 정해진다).
+
+| 조건 | 일반 사용자 | ADMIN |
+|---|---|---|
+| `koreaCopyright == FREE` **그리고** 곡 `hidden == false` **그리고** `nonSolo == false` | 200 | 200 |
+| 비 FREE(`UNKNOWN`·`RESTRICTED`) | 404 | **200** |
+| 곡이 숨김 | 404 | **200** |
+| `nonSolo`(독주곡이 아닌 판본) | 404 | **200** |
+
+- **ADMIN 은 통과한다** — 판정·숨김 판단의 근거가 그 악보를 보는 것이다(`/uploads` 와 같은 이유, 기획 §F6-4 (B)3).
+- `nonSolo` 는 `/uploads` 게이트에는 없지만 다운로드(§13-4)에는 있다. 새 경로는 **다운로드와 같은 쪽으로 보수적이다.**
+- **`ETag` 로 되물어도 게이트가 먼저다** — 판정이 뒤집힌 판본은 `If-None-Match` 가 맞아도 304 가 아니라 404 다. 그래서 `Cache-Control` 이 `public`·`max-age` 가 아니라 **`private, no-cache`**: 브라우저가 매번 물어보되(304 는 렌더도 바이트도 없다), 게이트가 닫히면 그 즉시 닫힌다.
+- 이 경로는 판본 내용이 나가는 **네 번째 바이트 GET 문**이다(PDF 가 아니라 렌더된 이미지).
+  `PublicByteEndpointInventoryIntegrationTest` 의 계약 목록(우리 코드 바이트 GET 핸들러 **4개**)에 올렸고, 스윕이 이 경로에서도 `%PDF` 가 나오지 않음을 매 실행 확인한다.
+
+### 14-2. 기존 `previewUrl` — **그대로 둔다(대체하지 않는다)**
+
+- `previewUrl`(= 1쪽 PNG, `/uploads/<uuid>.png`)은 **한 글자도 바뀌지 않는다.** 응답 필드·게이트·파일 모두 그대로.
+- 쓰는 곳: 곡 카드(`WorkCard`, 검색·인기곡·작곡가 상세 — 한 화면에 **20장**), 추천 카드 썸네일(`WorkDetailPage`), 다른 판본 행(`EditionRow`), 관리 화면 여러 곳(`AdminEditionDTO`).
+  이 자리들은 **미리 만들어 둔 정적 파일**이라 렌더 비용이 없다. 쪽 API 로 바꾸면 검색 결과 한 페이지가 **PDF 20개를 여는 렌더 20번**이 된다.
+- **관계(화면 규칙)**: `previewUrl != null` 이면 쪽 API 의 1쪽도 열려 있다(같은 게이트). 그래서 화면은 **`previewUrl` 이 있을 때만 쪽 넘기기를 켠다.**
+  (2026-11-27 보강 — 화면정의 11 §3-0 이 조건을 셋으로 못박았다: `previewUrl != null` **∧** `downloadable == true` **∧** 총 쪽수 ≥ 2.
+  `downloadable == false` 는 일반 사용자에게 쪽 API 가 전부 404 라 켜면 실패 화면만 보인다 — ADMIN 이어도 **사용자 화면을 역할로 갈라 그리지 않는다.**)
+  `previewUrl == null` 이면 지금까지처럼 "미리보기 준비 중" / "확인 중" 문구다(기획 §F3-6) — 쪽 API 를 찔러 보지 않는다.
+- 쪽 API 의 주소는 응답에 싣지 않는다 — **`/api/editions/{edition.id}/pages/{n}`** 을 화면이 만든다(`EditionDTO.id`·`pageCount` 이미 있음 → **응답 변경 없음**).
+
+### 14-3. 화면이 알아야 할 것
+
+- 총 쪽수 = `edition.pageCount ?? X-Page-Count`. `<img>` 는 헤더를 못 읽으므로 `pageCount` 가 null 인 드문 경우에만 `fetch` 로 1쪽을 받아 헤더를 읽는다.
+  현재 라이트박스 캡션 `(1쪽/${edition.pageCount}쪽)` 은 null 이면 `1쪽/null쪽` 이 된다 — 모르면 총 쪽수를 쓰지 않는다.
+- 쪽을 넘길 때 **다음 쪽(·이전 쪽)만 미리 요청**한다(프리페치 1~2장). 전체를 미리 받지 않는다 — 13~100쪽을 한꺼번에 요청하면 서버 렌더 자리(동시 3)를 혼자 다 쓴다.
+- 이전 쪽 요청은 버린다(`<img src>` 교체가 연결을 끊는다 — 서버 렌더는 끝까지 돌지만 상한이 있다).
+- 첫 요청은 **렌더 시간**이 든다(캐시 미스, 실측 0.3~0.6초, **고해상도 스캔은 2~4초**). 로딩 상태를 **지연 없이 바로** 보여준다 — 4초 동안 아무것도 안 보이면 고장으로 읽힌다. 이미 본 쪽은 서버 캐시·브라우저 304 로 빠르다.
+- 쪽 이미지는 1장에 **0.3~0.5MB** 다(실측). 프리페치를 앞뒤 1장으로 제한하는 이유이기도 하다 — 모바일 데이터에서 10쪽을 미리 받으면 5MB 다.
+- `onerror`(404/503)의 문구: 404 는 "이 쪽을 볼 수 없어요", 503 은 "잠시 후 다시 시도해 주세요".
+- **폭을 1200px 로 가정해 레이아웃을 짜지 않는다**(2026-11-27 추가). 보통은 1200px 이지만 세로로 긴 쪽은 높이 2400px 에
+  먼저 걸려 더 좁게 온다(예: 200×2000pt → 240×2400). `<img>` 는 `max-width: 100%` · `height: auto` 로 두고
+  본문 폭(`--layout-max-width` 1200px)에 맞춰 줄어들게 한다. 고해상도 화면(2배 DPI)에서는 브라우저가 1200px 을 다시
+  늘리므로 완전한 등배는 아니다 — 그 이상(2400px)은 바이트·렌더가 4배라 지금은 올리지 않는다.
+
+### 14-4. 검증
+
+`EditionPageImageApiIntegrationTest`(**19건**, 2026-11-27 폭 정정으로 +2) — 정상(JPEG·헤더·ETag·304)·USER 200·다운로드 수 불변·범위 밖 404·`abc` 400·없는 판본·파일 없음·
+`pageCount` null·`pageCount` 가 더 작을 때·비 FREE/숨김/`nonSolo` 게이트(ADMIN 통과)·판정 뒤집힘 + `If-None-Match` 가 304 가 아니라 404·`previewUrl` 회귀·`EditionDTO` 의 id·pageCount.
+`PublicByteEndpointInventoryIntegrationTest` 는 새 경로를 4번째 문으로 올렸다.
+
+**폭 계약을 잡는 단언 3개**(느슨한 `1..1200` 으로는 "안 커지는" 결함이 통과했다 — 2026-11-27):
+- 폭이 **정확히 1200px**(A4 샘플) + 높이 ≤ 2400 + 쪽 비율(842/595) 유지.
+- **쪽 이미지 폭 ≥ 1쪽 PNG 썸네일 폭 × 2** — "크게 보기" 가 썸네일과 같아지면 실패한다. 기능의 목적을 그대로 옮긴 단언이다.
+- 세로로 긴 쪽(200×2000pt) → **240×2400** — 높이 상한이 배율을 정하고 비율이 유지된다. 상한 1.0 을 없앤 뒤 이 상한이 유일한 비트맵 보호장치라 테스트로 고정한다.
+
+---
+
+## 15. 게시판(커뮤니티)·채팅방 폐기 — 닫는 범위 (2026-12-07 senior-dev, 기획 `01` §19)
+
+기획이 넘긴 요구는 **두 가지뿐**이다(§19-4): ① 주소가 **"찾을 수 없는 페이지"로 끝난다**(로그인 화면으로 새지 않는다)
+② **남는 화면(검색·곡 상세·다운로드·내 악보·관리)이 하나도 깨지지 않는다.** 코드 삭제 범위는 senior-dev 가 정한다 — 아래가 그 범위다.
+근거·기각한 대안은 `03_기술결정.md` §38-2.
+
+### 15-1. 화면 주소 — HTTP 는 200 셸, 보이는 것은 404 화면
+
+| 주소 | HTTP | 화면 |
+|---|---|---|
+| `/community` `/community/detail` `/community/write` `/community/edit` `/community/list` `/rooms` `/rooms/{id}` | **200 + `forward:/index.html`** (§0-5 의 catch-all 그대로) | SPA 라우트가 **없어서** `*` → **찾을 수 없는 페이지**(`NotFoundPage`) |
+
+- 🚨 **401·302(로그인)이 되어서는 안 된다.** 지금 `/community/write`·`/rooms`는 `ProtectedRoute` 로 감싸여 **비로그인에게 로그인 화면**을 보여준다 — 기획 §19-2-1 이 금지한 바로 그 모습이다. 라우트를 **지우면** `*` 로 떨어져 저절로 해결된다(`ProtectedRoute` 를 손대는 게 아니다).
+- 🚨 **`/community/list` → `/community` 자동 이동도 지운다**(§19-3-3). 넘겨준 끝이 404 면 두 번 튕긴다.
+- **`SpaShellRequestMatcher` 는 손대지 않는다** — 이 매처가 "API·인프라가 아닌 GET" 을 이미 permitAll 하므로, `SecurityConfig` 의 `/community/**`·`/rooms/**` 열거를 **지워도** 200 셸은 유지된다. (열거만 지우고 매처를 함께 건드리면 401 이 된다 — 테스트가 이걸 잡는다.)
+- **`/login` `/signup` `/mypage` 는 그대로 열린다**(§19-3-6). 지우는 것은 게시판·채팅방뿐이다.
+
+### 15-2. 사라지는 API (요청 자체가 핸들러를 못 만난다)
+
+| 메서드 | 경로 | 지금 | 폐기 후 |
+|---|---|---|---|
+| GET | `/api/communities`, `/api/communities/{id}`, `/api/communities/{id}/comments` | 200 (비로그인 공개) | **관리자 토큰으로도 404**. 비로그인은 **200 이 아니다**(401 이거나 404 — 아래) |
+| POST | `/api/communities`, `/api/communities/{id}/comments` | 201 | 404 |
+| PUT/DELETE | `/api/communities/**`, `/api/comments/**` | 200/204 | 404 |
+| GET/POST/DELETE | `/api/rooms`, `/api/rooms/**` | 200/201 | 404 |
+| GET | `/ws-chat`, `/ws-chat/info` (SockJS 핸드셰이크) | 200 (SockJS JSON) | **200 + `forward:/index.html`** — 핸들러가 사라지고 **아무 일도 아닌 주소**가 된다(아래) |
+
+- **비로그인 응답이 401 인지 404 인지는 계약으로 정하지 않는다.** 화이트리스트에서 빠진 미등록 경로는 시큐리티가 디스패처보다 먼저 401 을 주기 때문이고(`SpaRouteIntegrationTest.unknownApi_requiresAuth` 가 잠근 기존 동작), 선례가 있다 — 폐기한 `GET /api/works/recent` 가 404 가 아니라 400 인 것을 고치지 않기로 했다(03 §35-3). **테스트가 잠그는 것은 "200 이 아니다"** 와 **"인가를 통과한 관리자에게 404"** 둘이다. 두 번째가 "핸들러가 정말 사라졌다"를 증명한다.
+- `/ws-chat` 은 `HomeController` 의 catch-all 제외 목록(정규식)과 `SpaShellRequestMatcher.EXCLUDED_PREFIXES` 에서 **함께 지운다**(§0-5 의 정규식 표기도 갱신). 그러면 그 주소는 **모르는 주소와 똑같이 SPA 셸로 떨어진다**(= 찾을 수 없는 페이지). 없어진 기능의 이름이 설정 두 곳에 남으면 다음 사람이 "웹소켓이 아직 있나" 를 다시 묻는다 — `in` 필드를 응답에서 뺀 것과 같은 이유다(03 §34-3). **한쪽만 지우면 401 이 된다**(매처에서 지우고 컨트롤러 정규식에 남기면 핸들러가 없어 404, 반대면 인증 요구) — 그래서 테스트가 **200 + `forward:/index.html`** 로 못 박는다.
+
+### 15-3. 남기는 공용 부품 (§19-4 가 명시한 것)
+
+| 부품 | 판정 | 이유 |
+|---|---|---|
+| **파일 모듈 전체** — `/api/files`, `/api/files/paths`, `/api/files/{id}/content`, `DELETE /api/files/{id}`, `FileService`, `FileEntity`, `/uploads/**` 서빙 | **남긴다** | 판본 PDF 업로드·미리보기·바이트 서빙이 같은 모듈 위에 서 있다(§5-1, §0-4). 게시판이 함께 썼을 뿐이다 |
+| **`RefType.COMMUNITY`** (enum 상수) | **남긴다** | ⑴ **이미 저장된 파일 행이 이 값을 가리킨다**(`data-files.sql`·운영 업로드분) — 상수를 지우면 그 행을 읽는 순간 깨진다. ⑵ enum 상수 삭제는 `CHECK` 제약 마이그레이션을 부른다(01_ERD §9-5, 03 §25-3) — tie-breaker 하나에 스키마 사고를 걸지 않는다 |
+| **로그인·회원가입·마이페이지·JWT·OAuth2** | **남긴다** | 즐겨찾기·내 악보가 쓴다(기획 §19-1) |
+| `spring-boot-starter-websocket` 의존성(`build.gradle`) | **지금 지우지 않는다** | `@EnableWebSocketMessageBroker` 설정이 사라지면 브로커는 기동하지 않는다(동작상 무해). 의존성 제거는 **빌드를 다시 돌려야** 확인되고 지금은 로컬 서버가 떠 있어 금지다(CLAUDE.md). 다음 라운드 — 03 §38-2 미결 |
+
+### 15-4. `FileService` 가 게시판을 놓는 방법 (🚨 컴파일이 깨지는 유일한 지점)
+
+`FileService` 는 `CommunityRepository`·`CommunityEntity` 를 **직접 들고 있다** — 그대로 지우면 **판본 업로드가 컴파일되지 않는다.**
+
+| 자리 | 조치 |
+|---|---|
+| `reconcileBodyImages(postId, content)` · `deleteFilesByRef(refId, refType)` | **삭제.** 호출자가 `CommunityService` 하나뿐이고 함께 사라진다(죽은 코드를 남기지 않는다) |
+| `verifyOwnership` 의 `case COMMUNITY` | **`throw AccessDeniedException.forFile()`** 로 바꾼다(`case EDITION` 과 같은 모양). 게시글이 없어졌으므로 **그 ref 를 가진 기존 행의 소유자를 확인할 길이 없다** — IDOR 방지에서 "모르면 거부"가 안전한 기본값이다 |
+| `CommunityRepository` 필드·import | 삭제 |
+
+- **이로써 달라지는 사용자 동작**: 저장돼 있던 `ref_type=COMMUNITY` 파일은 **`/uploads/**` 로 계속 서빙되고**(§0-4 표 그대로), **삭제·재연결만 거부**된다. 바이트 서빙 규칙은 `ref_type` 만 보고 갈리며 게시글 존재 여부를 묻지 않는다.
+- 파일 모듈의 소유권 테스트는 **게시글 대신 `refType=USER` + 내 user id** 로 갈아탔다(senior-dev, 2026-12-07) — IDOR 계약(남의 것에 올리기·남의 것 지우기 403)은 한 줄도 바뀌지 않았고, 이제 **죽어가는 기능에 기대지 않는다**.
+
+### 15-4a. 시드·덤프 (🚨 빠뜨리면 로컬 서버가 아예 안 뜬다)
+
+| 파일 | 조치 |
+|---|---|
+| `src/test/resources/application.yml` 의 `data-community.sql`·`data-comment.sql`·`data-rooms.sql` 3줄 + 그 파일 3개 | **삭제.** 테이블이 없는데 INSERT 하면 **테스트 전체가 기동 실패**한다 |
+| `src/main/resources/data-local.sql` 의 `INSERT INTO "COMMUNITY"` · `"COMMENT"` · `"CHAT_ROOM"` 블록 | **삭제.** 엔티티가 없어지면 `ddl-auto` 가 그 테이블을 만들지 않고, 덤프는 **매 기동 실행되는 유일한 진실**이라(CLAUDE.md) 로컬 8104 가 SQL 오류로 죽는다. **엔티티 삭제와 같은 변경에서 함께** 지운다 |
+
+이 두 번째 항목은 **테스트가 자동으로 잡지 못한다**(테스트는 `data-local.sql` 을 읽지 않는다 — 곡 0개 전제). 그래서 `BoardAndChatRetiredIntegrationTest` 가 **덤프 파일을 텍스트로 읽어** 세 블록이 없음을 단언한다(선례: 03 §37-5 "신호가 없는 규칙에는 신호를 둔다").
+
+### 15-5. 테이블
+
+`community` · `comment` · `chat_room` 세 테이블은 **엔티티 삭제로 사라진다**(`ddl-auto` 가 더 이상 만들지 않는다). 운영 DB 의 기존 테이블 `DROP` 은 **이번 범위가 아니다** — 01_ERD §10 참조(데이터를 지우는 일은 되돌릴 수 없어 사람이 실행한다).
+
+### 15-6. 지우는 파일 목록 (구현자가 빠뜨리지 않게)
+
+**backend-dev**
+- `src/main/java/com/test/test/community/**` (컨트롤러·서비스·엔티티·리포지토리·DTO + `comment/**`)
+- `src/main/java/com/test/test/stomp/**` (`ChatController`·`RoomController`·`RoomEntity`·`RoomService`·`RoomRepository`·모델 3개·`config/WebSocketConfig`·`interceptor/**`)
+- `SecurityConfig` — `/api/communities*`·`/api/comments/**`·`/api/rooms*` 인가 줄, 셸 열거의 `/community/**`·`/rooms`·`/rooms/**`·`/ws-chat`·`/ws-chat/**`
+- `HomeController` 의 정규식에서 `ws-chat|`, `SpaShellRequestMatcher.EXCLUDED_PREFIXES` 에서 `"/ws-chat"`
+- `FileService` — §15-4 (메서드 2개 삭제 + `case COMMUNITY` 교체 + 필드·import)
+- `src/test/resources/data-community.sql`·`data-comment.sql`·`data-rooms.sql` + `src/test/resources/application.yml` 의 그 3줄
+- `src/main/resources/data-local.sql` 의 `COMMUNITY`·`COMMENT`·`CHAT_ROOM` INSERT 블록
+- **남긴다**: `build.gradle` 의 `spring-boot-starter-websocket`(§15-3), `file/**` 전체, `RefType.COMMUNITY`
+
+**frontend-dev**
+- `src/pages/CommunityListPage.jsx`·`CommunityDetailPage.jsx`·`CommunityWritePage.jsx`·`CommunityEditPage.jsx`·`RoomListPage.jsx`·`RoomPage.jsx` (+ 그 화면만 쓰는 하위 컴포넌트·lib)
+- `src/App.jsx` — 그 6개 import·`<Route>` 6개 + **`/community/list` → `/community` 리다이렉트 1줄**
+- `src/components/Layout.jsx` — `OUT_OF_SECTION` 의 `"community"`·`"rooms"` 와 §2-0 주석의 "커뮤니티·채팅"
+- `src/lib/http.js` 의 **`uploadFiles`** — 호출자가 커뮤니티 글쓰기·수정 두 곳뿐이다(전수 확인). 함께 **삭제한다**. 판본 업로드는 같은 파일의 **다른 함수**(`/api/admin/edition-files` 전용)를 쓰므로 영향이 없다 — 그 함수 주석의 "기존 uploadFiles 는 커뮤니티 첨부 전용" 문구도 함께 고친다
+- `package.json` 의 `@stomp/stompjs` — **지금 지우지 않는다**(`npm ci`·`install` 금지, CLAUDE.md). `RoomPage.jsx` 가 사라지면 번들에서 빠지므로 동작상 무해하다. 다음 라운드
+- `src/styles.css` — 커뮤니티 전용 블록 + `.form-textarea` 정리(03 §38-2 마지막 문단)
+- **senior-dev 가 이미 지운 테스트**(다시 만들지 않는다): 백엔드 `CommunityAndCommentApiIntegrationTest`·`CommunityFileLifecycleIntegrationTest`·`RoomApiIntegrationTest`, 그리고 파일 모듈 테스트 5개의 게시글 픽스처(→ `refType=USER`)
