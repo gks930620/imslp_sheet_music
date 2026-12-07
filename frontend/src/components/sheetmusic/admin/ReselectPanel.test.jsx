@@ -173,11 +173,14 @@ describe("ReselectPanel — 선택 (기본 체크 + 전체 선택)", () => {
     const user = userEvent.setup();
     renderPanel();
     await findText("월광 소나타");
-    expect(selectAll().indeterminate).toBe(true);
+    // 🚨 `indeterminate` 는 마크업에 없는 **DOM 프로퍼티**다(effect 가 ref 에 직접 꽂는다 — ReselectPanel.jsx).
+    //    글자(`findText`)와는 **독립**이라, 부하가 걸리면 글자가 먼저 그려진 커밋에서 동기 단언이 떨어진다.
+    //    그래서 반드시 `waitFor` 로 단언한다 — 자세한 기전은 `src/test/setup.js` 주석(간헐 실패 제3 원인).
+    await waitFor(() => expect(selectAll().indeterminate).toBe(true));
     expect(selectAll()).not.toBeChecked();
     await user.click(selectAll());
     expect(rowBox(23)).toBeChecked();
-    expect(selectAll().indeterminate).toBe(false);
+    await waitFor(() => expect(selectAll().indeterminate).toBe(false));
   });
 
   it("줄을 직접 체크·해제할 수 있고, 선택 개수가 버튼에 따라간다", async () => {

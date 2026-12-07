@@ -15,6 +15,17 @@ configure({ asyncUtilTimeout: 10000 });
 // 알려진 원인 두 가지는 이미 고쳤다: ① 여기 1초 한도 ② 독립된 두 요청 중 하나만 기다린 뒤 부재 단언
 // (HomePage). ②와 같은 모양이 `ComposerDetailPage`·`ComposerListPage` 에 있을 수 있으나,
 // 그 파일들은 통과하고 있어 추측으로 고치지 않았다.
+//
+// ✅ **제3 원인을 2026-12-07 에 찾았다 — `effect` 로 꽂는 DOM 프로퍼티** (`ReselectPanel.test.jsx` 가 전체 실행에서만 깨졌다.
+//    단독으로는 3회 모두 통과했다.)
+//    `indeterminate`·`scrollTop` 같은 값은 **마크업에 나타나지 않는 DOM 프로퍼티**이고, 컴포넌트가 `useEffect` 에서
+//    `ref.current.X = …` 로 **직접 꽂는다**. 그래서 `findBy*`·`waitFor(() => 글자)` 로는 **그 값을 기다릴 신호가 없다** —
+//    글자와 프로퍼티는 서로 **독립**이라, 부하가 걸리면 글자가 먼저 그려진 커밋에서 동기 단언이 떨어진다.
+//    (②와 같은 모양이다: "독립된 두 가지 중 하나만 기다린 뒤 다른 하나를 단언".)
+// 🚨 **규칙: effect 로 꽂는 DOM 프로퍼티는 반드시 `await waitFor(() => expect(…))` 로 단언한다.**
+//    새로 `ref.current.어떤프로퍼티 = …` 를 쓰면 같은 함정이 다시 열린다 — 그때 이 줄을 보고 테스트도 같이 쓴다.
+//    2026-12-07 전수 조사: 그런 자리는 저장소에 둘뿐이고(`PreviewLightbox` 의 `scrollTop`,
+//    `ReselectPanel` 의 `indeterminate`) 그걸 단언하는 세 자리를 전부 `waitFor` 로 바꿨다(03_기술결정 §41).
 
 // AuthContext 는 모든 테스트에서 목으로 대체한다 (src/test/authMock.js).
 // 실제 AuthProvider 는 마운트 시 /api/users/me 를 호출하므로 화면 테스트에 섞이면 fetch 목이 오염된다.
