@@ -2266,6 +2266,38 @@ a {
   margin-bottom: var(--space-3);
 }
 
+/* 제목 줄 — 제목 왼쪽, 닫기 `✕` 오른쪽 끝 (06 §B-1-4) */
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.modal-head .modal-title {
+  margin-bottom: 0;
+}
+
+/* 라이트박스 닫기(00 §3-10)와 같은 체계 — 44px 터치 영역·원형·배경 없음. 새 토큰을 만들지 않는다 */
+.modal-close {
+  flex: 0 0 var(--touch-target);
+  width: var(--touch-target);
+  height: var(--touch-target);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: var(--radius-full);
+  background-color: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.modal-close:hover {
+  background-color: var(--color-surface-muted);
+}
+
 .confirm-dialog-body {
   font-size: var(--font-size-md);
   color: var(--color-text-secondary);

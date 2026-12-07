@@ -45,6 +45,10 @@ export function EditionListSection({
   const [openPanelEditionId, setOpenPanelEditionId] = useState(null);
   const timersRef = useRef({});
   const pollRef = useRef(null);
+  /** 06 §B-1-3 ② 복귀 자리 — 섹션에 **언제나 있는** 조작이 이것뿐이다(판본 0개 빈 상태에도 있다) */
+  const addButtonRef = useRef(null);
+  /** 저장으로 닫은 길이면 켜 두는 복귀 요청(아래 effect 가 모달이 사라진 뒤 수행한다) */
+  const focusAddPendingRef = useRef(false);
 
   const activeFetchIds = useMemo(() => {
     const fromServer = editions.filter((item) => FETCHING_STATUSES.includes(item.fileFetchStatus)).map((item) => item.id);
@@ -163,8 +167,26 @@ export function EditionListSection({
         ? "저장했어요 — 사용자 화면에서 다운로드가 열렸어요"
         : "저장했어요",
     );
+    // 🚨 저장으로 닫은 길의 복귀 자리는 `+ 판본 추가` 다(06 §B-1-3 ②) — **연 버튼은 재조회가 지울 수 있다**
+    // (경고 줄의 `판정하기` 로 열어 FREE 로 판정하면 그 줄째 사라진다). 모달이 닫히는 순간에는 아직 있어서
+    // 모달 혼자서는 ① 로 끝나 버리고, 그 직후 그 요소가 사라져 포커스가 `<body>` 로 떨어진다(03 §39-2 🚨).
+    // 그래서 **복귀 요청을 섹션이 들고** 아래 effect 에서 수행한다.
+    focusAddPendingRef.current = true;
     onChanged?.();
   };
+
+  /**
+   * 복귀 수행 — 모달이 사라진 commit 에서 돈다. 모달 트리의 정리(연 요소로 되돌리기)가 **먼저** 돌고
+   * (React 는 삭제된 트리의 effect 정리를 마운트·갱신 effect 보다 앞서 돌린다) 이 effect 가 마지막 한 번을
+   * 옮긴다 — 06 §B-1-3 이 "중간에 몇 번 옮겨지든 마지막에 가는 곳은 ①/② 하나" 라고 적어 둔 그 마지막이다.
+   * 취소·Esc·`✕` 로 닫은 길은 요청이 켜지지 않아 ①(연 요소)이 그대로 남는다.
+   */
+  useEffect(() => {
+    if (modal || !focusAddPendingRef.current) return;
+    focusAddPendingRef.current = false;
+    // 섹션이 아예 없을 때는 옮기지 않는다(§B-1-3 ③ — 곡을 저장하기 전에는 모달을 열 수 없어 실제로 오지 않는 칸)
+    addButtonRef.current?.focus();
+  }, [modal]);
 
   const recommended = editions.find((item) => item.id === recommendedEditionId) ?? null;
   const needsRecommendation = editions.length > 0 && !recommended;
@@ -174,7 +196,12 @@ export function EditionListSection({
     <section className="edition-section">
       <div className="edition-section-head">
         <h2 className="section-title">{`판본 (${editions.length}개)`}</h2>
-        <button className="btn btn-primary" type="button" onClick={() => setModal({ mode: "create" })}>
+        <button
+          ref={addButtonRef}
+          className="btn btn-primary"
+          type="button"
+          onClick={() => setModal({ mode: "create" })}
+        >
           <span className="material-icons" aria-hidden="true">
             add
           </span>
@@ -367,6 +394,8 @@ export function EditionListSection({
           composer={composer}
           onClose={() => setModal(null)}
           onSaved={savedEdition}
+          /* 연 요소가 이미 사라진 길(§B-1-3 ②) — 모달이 부를 폴백 자리는 화면이 안다(03 §39-2 3번) */
+          onFocusFallback={() => addButtonRef.current?.focus()}
         />
       ) : null}
 

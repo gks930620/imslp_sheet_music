@@ -1,7 +1,9 @@
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ConfirmDialog } from "../../common/ConfirmDialog.jsx";
 import { InlineAlert } from "../../common/InlineAlert.jsx";
+import { useFocusTrap } from "../../../hooks/useFocusTrap.js";
+import { useScrollLock } from "../../../hooks/useScrollLock.js";
 import { callApi, uploadEditionFile } from "../../../lib/http.js";
 import { NatureBadge } from "../NatureBadge.jsx";
 import { formatFileSizeCompact, formatImslpImageType } from "../../../lib/format.js";
@@ -60,8 +62,26 @@ function numberOrNull(value) {
   return text === "" ? null : Number(text);
 }
 
-/** 06_관리자_판본관리.md 화면 B — 판본 추가/수정 모달 */
-export function EditionFormModal({ mode = "create", workId, edition = null, composer = null, onClose, onSaved }) {
+/** 제목을 모달 이름으로 가리킨다(`aria-labelledby`) — 같은 말을 `aria-label` 로 두 벌 적지 않는다(06 §B-1-1) */
+const TITLE_ID = "edition-form-modal-title";
+
+/**
+ * 06_관리자_판본관리.md 화면 B — 판본 추가/수정 모달.
+ *
+ * 포커스·키보드·닫기는 `06` **§B-1**(열 때 제목에 / Esc 는 `취소` 와 같은 길 / 닫은 뒤 3단 / `✕`),
+ * 공통 규칙은 `00` §5-1, 트랩·겹침 계약은 `03` §38-3 · §39.
+ *
+ * `onFocusFallback`: 연 요소가 사라졌을 때 되돌아갈 자리(§B-1-3 ② `+ 판본 추가`) — **어디인지는 섹션이 안다**.
+ */
+export function EditionFormModal({
+  mode = "create",
+  workId,
+  edition = null,
+  composer = null,
+  onClose,
+  onSaved,
+  onFocusFallback,
+}) {
   const [form, setForm] = useState(() => initialForm(edition));
   const [file, setFile] = useState(() => initialFile(edition));
   const [dirty, setDirty] = useState(false);
@@ -72,6 +92,37 @@ export function EditionFormModal({ mode = "create", workId, edition = null, comp
   const [saving, setSaving] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
   const fileInputRef = useRef(null);
+  const titleRef = useRef(null);
+  const openerRef = useRef(null);
+  /** 00 §5 — Tab 은 모달 안을 돈다. 컨테이너는 `.modal`(라이트박스와 달리 닫기 버튼이 그 안에 있다) */
+  const modalRef = useRef(null);
+  useFocusTrap(modalRef);
+  /**
+   * 00 §5-1 · 06 §B-1-6 — 열려 있는 동안 뒤 화면(곡 편집)은 스크롤되지 않는다.
+   * 🚨 **본문이 자체 스크롤이라** 끝에 닿은 뒤 한 번 더 굴리면 뒤 화면이 밀린다(스크롤 체이닝) —
+   * 20여 칸 폼에서 닫고 보니 다른 자리에 있는 손해가 라이트박스보다 더 자주 난다(03 §39-4 ①).
+   */
+  useScrollLock();
+  /** 닫는 순간의 최신 폴백을 쓰되 마운트 효과를 다시 돌리지 않는다(돌리면 포커스가 다시 제목으로 튄다) */
+  const fallbackRef = useRef(onFocusFallback);
+  useEffect(() => {
+    fallbackRef.current = onFocusFallback;
+  }, [onFocusFallback]);
+
+  /**
+   * 열 때 포커스는 **제목**(06 §B-1-1) — 입력이 20여 개라 "첫 칸" 이 진입 경로마다 달라지고,
+   * 첫 조작은 PDF 파일 선택이라 열자마자 Space/Enter 가 OS 선택창을 열어서는 안 된다.
+   * 닫을 때는 연 요소로, **문서에 아직 붙어 있을 때만**(§B-1-3 ①·§39-2) — 아니면 폴백에 넘긴다.
+   */
+  useEffect(() => {
+    openerRef.current = document.activeElement;
+    titleRef.current?.focus();
+    const opener = openerRef.current;
+    return () => {
+      if (opener?.isConnected && typeof opener.focus === "function") opener.focus();
+      else fallbackRef.current?.();
+    };
+  }, []);
 
   const setField = (name, value) => {
     setDirty(true);
@@ -173,10 +224,26 @@ export function EditionFormModal({ mode = "create", workId, edition = null, comp
     }
   };
 
-  const requestClose = () => {
+  /** 닫기 수단 셋(`✕`·`취소`·Esc)이 **한 길**이다 — 06 §B-1-2 표 그대로 */
+  const requestClose = useCallback(() => {
+    // 저장 중에는 무반응 — 결과를 모르는 채 닫으면 "저장이 됐나" 를 알 길이 없다(실패는 모달 안 InlineAlert).
+    if (saving) return;
     if (dirty) setConfirmClose(true);
     else onClose?.();
-  };
+  }, [saving, dirty, onClose]);
+
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.key !== "Escape") return;
+      // 🚨 확인창이 떠 있는 동안 **그 Esc 는 확인창의 것**이고 결과는 [계속 작성] 이다(§B-1-2 · 03 §39-1).
+      // 세 모달의 Esc 가 모두 `document` 에 달려 있고 등록 순서는 바깥이 먼저라, 여기서 끄지 않으면
+      // Esc 한 번에 확인창이 떴다 사라진다. **확인창을 띄운 쪽이 자기 Esc 를 끈다.**
+      if (confirmClose) return;
+      requestClose();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [confirmClose, requestClose]);
 
   const deathYear = composer?.deathYear ?? null;
   const publicDomainYear = deathYear ? deathYear + COPYRIGHT_TERM_YEARS : null;
@@ -184,8 +251,18 @@ export function EditionFormModal({ mode = "create", workId, edition = null, comp
 
   return (
     <div className="modal-overlay">
-      <div className="modal edition-form-modal" role="dialog" aria-modal="true" aria-label={mode === "edit" ? "판본 수정" : "판본 추가"}>
-        <h2 className="modal-title">{mode === "edit" ? "판본 수정" : "판본 추가"}</h2>
+      <div ref={modalRef} className="modal edition-form-modal" role="dialog" aria-modal="true" aria-labelledby={TITLE_ID}>
+        {/* 제목 → `✕` → 본문 순서 그대로 둔다(06 §B-1-4): Tab 순환의 첫 칸이 닫기다. 양수 tabindex 를 쓰지 않는다 */}
+        <div className="modal-head">
+          <h2 ref={titleRef} id={TITLE_ID} className="modal-title" tabIndex={-1}>
+            {mode === "edit" ? "판본 수정" : "판본 추가"}
+          </h2>
+          <button className="modal-close" type="button" aria-label="닫기" onClick={requestClose}>
+            <span className="material-icons" aria-hidden="true">
+              close
+            </span>
+          </button>
+        </div>
 
         <div className="modal-body">
           {formError ? <InlineAlert variant="danger">{formError}</InlineAlert> : null}
@@ -480,7 +557,7 @@ export function EditionFormModal({ mode = "create", workId, edition = null, comp
         </div>
 
         <div className="modal-actions">
-          <button className="btn btn-secondary" type="button" onClick={requestClose}>
+          <button className="btn btn-secondary" type="button" disabled={saving} onClick={requestClose}>
             취소
           </button>
           <button className="btn btn-primary" type="button" disabled={uploading || saving} onClick={save}>
@@ -492,7 +569,7 @@ export function EditionFormModal({ mode = "create", workId, edition = null, comp
       {confirmClose ? (
         <ConfirmDialog
           title="작성 중인 내용이 사라져요"
-          cancelLabel="계속 쓰기"
+          cancelLabel="계속 작성"
           confirmLabel="나가기"
           danger
           onCancel={() => setConfirmClose(false)}
