@@ -8,15 +8,17 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 공개 다운로드 API (02 §3-4). */
+/** 공개 다운로드 API (02 §3-4) · 쪽 이미지 API (02 §14). */
 @RestController
 @RequestMapping("/api/editions")
 @RequiredArgsConstructor
@@ -26,6 +28,7 @@ public class EditionController {
     private static final String ATTR_CHARS = "!#$&+-.^_`|~";
 
     private final DownloadService downloadService;
+    private final EditionPageService editionPageService;
 
     /**
      * PDF 다운로드. <b>HEAD 로도 부른다</b> — 화면이 "받을 수 있는지" 를 먼저 묻는 경로다 (02 §3-4, 03 §12).
@@ -55,6 +58,33 @@ public class EditionController {
                 .contentLength(file.getContentLength())
                 .header(HttpHeaders.CONTENT_DISPOSITION, disposition)
                 .body(file.getResource());
+    }
+
+    /**
+     * 판본의 한 쪽을 JPEG 로 (02 §14-1). 공개 GET — 받기 전에 악보를 쪽마다 넘겨 본다.
+     *
+     * <p>오류는 <b>본문 없이</b> 상태코드만 준다(404·503). {@code <img onerror>} 가 한 가지로만 분기하게 하려는 계약이다.
+     * {@code page} 가 숫자가 아니면 기존 핸들러가 400 을 준다. 다운로드 수는 올리지 않는다(미리보기는 받음이 아니다).
+     */
+    @GetMapping("/{id}/pages/{page}")
+    public ResponseEntity<byte[]> page(@PathVariable Long id, @PathVariable Long page,
+                                       @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch) {
+        EditionPageService.PageResult result = editionPageService.getPage(id, page, ifNoneMatch);
+        return switch (result.getStatus()) {
+            case OK -> ResponseEntity.ok()
+                    .contentType(MediaType.IMAGE_JPEG)
+                    .header("X-Page-Count", String.valueOf(result.getPageCount()))
+                    .eTag(result.getEtag())
+                    .header(HttpHeaders.CACHE_CONTROL, "private, no-cache")
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline")
+                    .body(result.getBody());
+            case NOT_MODIFIED -> ResponseEntity.status(HttpStatus.NOT_MODIFIED)
+                    .header(HttpHeaders.CACHE_CONTROL, "private, no-cache")
+                    .build();
+            case NOT_FOUND -> ResponseEntity.notFound().build();
+            case BUSY -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).header(HttpHeaders.RETRY_AFTER, "2").build();
+            case UNAVAILABLE -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+        };
     }
 
     private static String rfc5987(String value) {

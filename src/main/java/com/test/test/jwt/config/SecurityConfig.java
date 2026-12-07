@@ -69,7 +69,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET,
                         "/api/works/**",
                         "/api/composers/**",
-                        "/api/editions/*/download"
+                        "/api/editions/*/download",
+                        // 판본 쪽 이미지 (02 §14) — GET 만. HEAD 는 열지 않는다
+                        "/api/editions/*/pages/*"
                 ).permitAll()
                 // 다운로드 사전 확인 (02 §3-4) — 화면이 받기 전에 HEAD 로 한 번 묻는다.
                 // GET 만 열어 두면 같은 주소인데 401 이 떠서 정상 파일에도 실패 안내가 뜬다.

@@ -110,6 +110,9 @@ describe("WorkDetailPage — 추천 판본 카드 (바로 받기 가능)", () =>
     expectNoText("파일이 큽니다");
   });
 
+  // 2026-11-27 — 쪽 넘기기(11_악보_크게보기_쪽넘기기)가 켜지는 판본이라 캡션에서 쪽 숫자가 빠졌다.
+  // 쪽 숫자는 조작 줄의 `1 / 12` 에 한 번만 있다(00 §3-10 두 가지 모드). 쪽 숫자가 남는 경우(꺼짐)는
+  // WorkDetailPage.pageFlip.test.jsx 가 본다.
   it("미리보기 있음: alt 문구, 누르면 라이트박스(캡션) 열리고 닫기 버튼으로 닫힌다", async () => {
     const user = userEvent.setup();
     renderDetail(workDetail());
@@ -117,9 +120,10 @@ describe("WorkDetailPage — 추천 판본 카드 (바로 받기 가능)", () =>
     const img = screen.getByAltText("월광 소나타 첫 페이지 미리보기");
     expect(img).toHaveAttribute("src", "/uploads/3f2a-c1.png");
     await user.click(img);
-    await findText("월광 소나타 — 전체 악보 · 전곡 (1쪽/12쪽)");
-    await user.click(screen.getByRole("button", { name: "닫기" }));
+    await findText("월광 소나타 — 전체 악보 · 전곡");
     expectNoText("(1쪽/12쪽)");
+    await user.click(screen.getByRole("button", { name: "닫기" }));
+    expectNoText("월광 소나타 — 전체 악보 · 전곡");
   });
 
   it("미리보기 없음(파일은 있음): '미리보기 준비 중' 자리, 다운로드는 활성", async () => {

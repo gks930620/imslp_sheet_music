@@ -108,28 +108,12 @@ export async function callApi(url, options = {}) {
 }
 
 /**
- * 파일 업로드 공통 헬퍼 (FormData + POST /api/files)
- * @param {File[]} files 업로드할 파일 목록
- * @param {number|string} refId 참조 ID (임시 업로드는 0)
- * @param {"THUMBNAIL"|"IMAGES"|"ATTACHMENT"} usage 용도
- * @param {"COMMUNITY"|"USER"} [refType="COMMUNITY"] 참조 타입
- * @returns {Promise<string[]>} 업로드된 파일 경로(URL) 목록
+ * 응답 **헤더**를 읽어야 하는 공개 GET — 쪽 이미지의 `X-Page-Count`(02 §14-3) 하나를 위해 둔다.
+ * 그 문은 JSON 래퍼가 없는 바이트 응답이라(§0-4) `callPublicApi` 로는 다룰 수 없고, 본문도 쓰지 않는다.
+ * `<img src>` 와 **같은 주소**라 브라우저 캐시에서 재사용된다. HEAD 는 비로그인 401 이라 쓰지 않는다(§14-1).
  */
-export async function uploadFiles(files, refId, usage, refType = "COMMUNITY") {
-  if (!files.length) return [];
-
-  const formData = new FormData();
-  files.forEach((file) => formData.append("files", file));
-  formData.append("refId", String(refId));
-  formData.append("refType", refType);
-  formData.append("usage", usage);
-
-  const response = await authFetch("/api/files", { method: "POST", body: formData });
-  if (!response.ok) {
-    throw await toApiError(response);
-  }
-  const body = await parseJsonSafely(response);
-  return body?.data ?? [];
+export async function fetchPublicRaw(url, options = {}) {
+  return fetch(url, { credentials: "include", ...options });
 }
 
 export async function callPublicApi(url, options = {}) {
@@ -148,7 +132,7 @@ export async function callPublicApi(url, options = {}) {
 
 /**
  * 판본 PDF 업로드 (multipart, 필드명 file) — 02_API 명세서 §5-1 / §7.
- * 기존 uploadFiles 는 커뮤니티 첨부(/api/files) 전용이라 판본용을 따로 둔다.
+ * 공용 `/api/files` 가 아니라 **판본 전용 문**(`/api/admin/edition-files`)이다 — 응답이 쪽수·미리보기까지 돌려준다.
  * @param {File} file
  * @returns {Promise<{fileId:number, previewFileId:number|null, fileName:string, fileSize:number, pageCount:number|null, previewUrl:string|null}>}
  */

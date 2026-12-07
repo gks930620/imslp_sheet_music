@@ -56,7 +56,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  *   <li><b>A. 인벤토리</b> — 바이트(={@code Resource}/{@code byte[]}/{@code InputStream}/
  *       {@code StreamingResponseBody}/{@code HttpServletResponse} 직접 쓰기)를 실어 나를 수 있는
  *       <b>GET 핸들러 목록</b>이 아래 목록과 <b>정확히 같아야</b> 한다. 우리 코드 몫은
- *       {@link #PRODUCT_BYTE_ENDPOINTS} 3개뿐이고, 프레임워크·라이브러리 몫은
+ *       {@link #PRODUCT_BYTE_ENDPOINTS} 4개뿐이고, 프레임워크·라이브러리 몫은
  *       {@link #FRAMEWORK_BYTE_ENDPOINTS} 로 따로 못 박는다. 새 바이트 엔드포인트를 추가하려면
  *       명세서 §0-4 표와 이 목록을 함께 고쳐야 한다 — "게이트를 빠뜨렸다"가 아니라
  *       "계약에 없는 문을 열었다"로 먼저 걸린다.</li>
@@ -86,6 +86,9 @@ class PublicByteEndpointInventoryIntegrationTest extends AdminApiTestSupport {
     /** 판본 바이트가 나가도 되는 <b>단 하나</b>의 경로 (02 §3-4). 스윕에서 제외하고 따로 검증한다. */
     private static final String EDITION_DOWNLOAD = "/api/editions/{id}/download";
 
+    /** 판본의 한 쪽을 JPEG 로 렌더해 주는 경로 (02 §14). PDF 바이트가 아니라 이미지다 — 스윕 대상에는 남긴다. */
+    private static final String EDITION_PAGE_IMAGE = "/api/editions/{id}/pages/{page}";
+
     /**
      * <b>우리 코드가</b> 바이트를 실어 나를 수 있는 GET 핸들러 전수 (02 §0-4). <b>여기 없는 것이 생기면 실패다.</b>
      *
@@ -95,13 +98,17 @@ class PublicByteEndpointInventoryIntegrationTest extends AdminApiTestSupport {
      *   <li>{@code /uploads/{storedFileName:.+}} — 미리보기 PNG·커뮤니티·사용자 파일 전용 프록시.
      *       판본 PDF 와 {@code files} 행 없는 이름은 404(§0-4 표).</li>
      *   <li>{@code /api/files/{fileId}/content} — 커뮤니티 첨부 다운로드. {@code ref_type=EDITION} 은 404(§3-4).</li>
+     *   <li>{@code /api/editions/{id}/pages/{page}} — <b>렌더된 JPEG 한 쪽</b>(PDF 바이트가 아니다). 2026-11-27 신설(§14).
+     *       저작권·숨김·독주곡 게이트를 {@code /uploads} 미리보기와 같은 규칙으로 태운다
+     *       ({@code EditionPageImageApiIntegrationTest}). 스윕 B 가 이 경로에서도 {@code %PDF} 가 안 나옴을 확인한다.</li>
      * </ul>
      * {@code /images/{filename:.+}} 는 <b>없다</b> — 폐기 확정({@link ImagesLegacyPathIntegrationTest}).
      */
     private static final Set<String> PRODUCT_BYTE_ENDPOINTS = Set.of(
             EDITION_DOWNLOAD,
             "/uploads/{storedFileName:.+}",
-            "/api/files/{fileId}/content");
+            "/api/files/{fileId}/content",
+            EDITION_PAGE_IMAGE);
 
     /**
      * 우리 코드지만 <b>응답 본문에 바이트를 쓰지 않는</b> 핸들러 — 탐지기가 타입만으로는 구분하지 못해 이름으로 뺀다.
@@ -144,7 +151,7 @@ class PublicByteEndpointInventoryIntegrationTest extends AdminApiTestSupport {
     // ===== A. 인벤토리 =====
 
     @Test
-    @DisplayName("바이트를 반환할 수 있는 GET 핸들러는 계약에 적힌 3개뿐이다 — 네 번째 문이 생기면 여기서 먼저 걸린다")
+    @DisplayName("바이트를 반환할 수 있는 GET 핸들러는 계약에 적힌 4개뿐이다 — 다섯 번째 문이 생기면 여기서 먼저 걸린다")
     void byteReturningGetHandlersMatchTheContract() {
         Set<String> ours = new TreeSet<>();
         Set<String> whole = new TreeSet<>();

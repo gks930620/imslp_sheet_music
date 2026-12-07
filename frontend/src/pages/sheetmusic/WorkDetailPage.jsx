@@ -214,11 +214,30 @@ export function WorkDetailPage() {
       </p>
     ) : null;
 
-  const openLightbox = (edition) =>
+  /**
+   * 11 §3-0 — 쪽 넘기기를 켤지 **화면이 판단한다**(라이트박스 안에 넣으면 관리 화면 2곳이 조건에 끌려 들어간다).
+   * 켜는 조건: `previewUrl != null` ∧ `downloadable == true` ∧ 총 쪽수 ≥ 2.
+   * 쪽수를 모르는 판본(`pageCount` null)은 켜진다 — 총 쪽수는 라이트박스가 `X-Page-Count` 로 안다(02 §14-3).
+   * 역할(ADMIN)로 갈라 그리지 않는다.
+   */
+  const pagingFor = (edition) => {
+    if (!edition.previewUrl || !edition.downloadable) return null;
+    if (edition.pageCount != null && edition.pageCount < 2) return null;
+    return { editionId: edition.id, totalPages: edition.pageCount ?? null, title };
+  };
+
+  const openLightbox = (edition) => {
+    const paging = pagingFor(edition);
+    const base = `${title} — ${formatEditionKind(edition.kind)} · ${formatEditionScope(edition)}`;
+    // 쪽 숫자는 **한 화면에 한 번만** — 켜지면 조작 줄이 말한다(11 §3-1). 꺼졌을 때도 모르는 쪽수·1쪽은 쓰지 않는다
+    // (`(1쪽/null쪽)`·`(1쪽/1쪽)` 은 소음이다 — 계약 §14-3, 11 §3-0)
+    const showPages = !paging && edition.pageCount != null && edition.pageCount >= 2;
     setLightbox({
       src: edition.previewUrl,
-      caption: `${title} — ${formatEditionKind(edition.kind)} · ${formatEditionScope(edition)} (1쪽/${edition.pageCount}쪽)`,
+      caption: showPages ? `${base} (1쪽/${edition.pageCount}쪽)` : base,
+      paging,
     });
+  };
 
   return (
     <div className="work-detail">
@@ -318,8 +337,12 @@ export function WorkDetailPage() {
                   {`${formatEditionKind(recommended.kind)} · ${formatEditionScope(recommended)}`}{" "}
                   <NatureBadge nature={recommended.editionNature} />
                 </p>
+                {/* 있는 것만 ` · ` 로 잇는다 — 쪽수를 모르면(`pageCount` null) 그 조각을 쓰지 않는다
+                    (계약 §14-3 "모르면 총 쪽수를 쓰지 않는다". 그대로 쓰면 `null쪽` 이 화면에 나간다) */}
                 <p className="edition-card-size">
-                  {`${recommended.pageCount}쪽 · ${formatFileSizeCompact(recommended.fileSize)}`}
+                  {[recommended.pageCount != null ? `${recommended.pageCount}쪽` : "", formatFileSizeCompact(recommended.fileSize)]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </p>
                 {editionInfoLine(recommended) ? (
                   <p className="edition-card-info">{editionInfoLine(recommended)}</p>
@@ -480,7 +503,14 @@ export function WorkDetailPage() {
       ) : null}
 
       {lightbox ? (
-        <PreviewLightbox src={lightbox.src} caption={lightbox.caption} onClose={() => setLightbox(null)} />
+        // key 에 판본 그림 주소를 둔다 — 라이트박스가 **다른 판본으로 갈리면 1쪽부터** 시작한다(11 §4-3)
+        <PreviewLightbox
+          key={lightbox.src}
+          src={lightbox.src}
+          caption={lightbox.caption}
+          paging={lightbox.paging}
+          onClose={() => setLightbox(null)}
+        />
       ) : null}
     </div>
   );

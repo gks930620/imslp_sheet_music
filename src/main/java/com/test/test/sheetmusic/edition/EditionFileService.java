@@ -10,6 +10,7 @@ import com.test.test.file.service.StoredBytesDeleter;
 import com.test.test.file.strategy.FileStorageStrategy;
 import com.test.test.file.strategy.FileStorageStrategy.FileUploadResult;
 import com.test.test.sheetmusic.common.PdfBytes;
+import com.test.test.sheetmusic.common.PdfPageRenderer;
 import com.test.test.sheetmusic.edition.dto.EditionFileUploadDTO;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -22,11 +23,7 @@ import java.util.List;
 import javax.imageio.ImageIO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.pdfbox.Loader;
-import org.apache.pdfbox.io.RandomAccessReadBufferedFile;
 import org.apache.pdfbox.pdmodel.PDDocument;
-import org.apache.pdfbox.rendering.ImageType;
-import org.apache.pdfbox.rendering.PDFRenderer;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
@@ -231,7 +228,7 @@ public class EditionFileService {
     }
 
     private Integer readPageCount(Path pdf) {
-        try (PDDocument document = Loader.loadPDF(new RandomAccessReadBufferedFile(pdf.toFile()))) {
+        try (PDDocument document = PdfPageRenderer.open(pdf)) {
             return document.getNumberOfPages();
         } catch (Exception e) {
             log.warn("쪽수를 읽지 못했습니다 - {}", e.getMessage());
@@ -241,11 +238,11 @@ public class EditionFileService {
 
     private Path renderPreview(Path pdf) {
         Path target = null;
-        try (PDDocument document = Loader.loadPDF(new RandomAccessReadBufferedFile(pdf.toFile()))) {
+        try (PDDocument document = PdfPageRenderer.open(pdf)) {
             if (document.getNumberOfPages() == 0) {
                 return null;
             }
-            BufferedImage image = new PDFRenderer(document).renderImageWithDPI(0, PREVIEW_DPI, ImageType.RGB);
+            BufferedImage image = PdfPageRenderer.renderAtDpi(document, 0, PREVIEW_DPI);
             if (image.getWidth() > PREVIEW_MAX_WIDTH) {
                 image = scaleToWidth(image);
             }
