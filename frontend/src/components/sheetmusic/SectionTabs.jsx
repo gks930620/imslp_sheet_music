@@ -8,11 +8,13 @@ function classNames(...values) {
 }
 
 /**
- * 준비 중 탭이 검색 결과 화면에서만 이어 싣는 검색 상태 6개 (08 §2-3 · 인수 조건 8-A 8·9).
+ * 준비 중 탭이 검색 결과 화면에서만 이어 싣는 검색 상태 5개 (08 §2-3 · 인수 조건 8-A 8·9).
  * `SectionPreparingPage` 의 RESTORED_KEYS 와 **같은 목록**이라야 그 화면이 이 주소로 "돌아가기" 링크를 되만든다.
  * `sort`·`from` 은 뺀다 — workQuery 의 FORWARDED_KEYS(=`sort` 포함)를 그대로 쓰면 정렬 쿼리가 다음 구분으로 샌다.
+ * `in`(검색 기준)도 뺀다 — 기준 선택이 철회돼 아무도 읽지 않는 값이다(03_기술결정 §34-3·§36-3).
+ * 옛 주소에 `in` 이 남아 있어도 다음 구분으로 끌고 가지 않는다.
  */
-const RESTORED_KEYS = ["q", "in", "level", "pages", "downloadable", "page"];
+const RESTORED_KEYS = ["q", "level", "pages", "downloadable", "page"];
 
 /**
  * 00_공통 §3-15 · 08 §1 악기 구분 바 — 필터가 아니라 **화면 이동**이다.

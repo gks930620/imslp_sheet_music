@@ -5,7 +5,9 @@ import com.querydsl.core.types.Order;
 import com.querydsl.core.types.OrderSpecifier;
 import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.core.types.dsl.CaseBuilder;
+import com.querydsl.core.types.dsl.Expressions;
 import com.querydsl.core.types.dsl.NumberExpression;
+import com.querydsl.core.types.dsl.StringExpression;
 import com.querydsl.jpa.JPAExpressions;
 import com.querydsl.jpa.impl.JPAQuery;
 import com.querydsl.jpa.impl.JPAQueryFactory;
@@ -18,7 +20,6 @@ import com.test.test.sheetmusic.work.Level;
 import com.test.test.sheetmusic.work.QWorkAliasEntity;
 import com.test.test.sheetmusic.work.QWorkCatalogNumberEntity;
 import com.test.test.sheetmusic.work.QWorkEntity;
-import com.test.test.sheetmusic.work.SearchIn;
 import com.test.test.sheetmusic.work.Section;
 import com.test.test.sheetmusic.work.WorkEntity;
 import com.test.test.sheetmusic.work.WorkNeedsWork;
@@ -159,9 +160,8 @@ public class WorkRepositoryImpl implements WorkRepositoryCustom {
             where.and(WORK.composer.id.eq(condition.getComposerId()));
         }
         if (condition.getTerms() != null) {
-            SearchIn searchIn = condition.getSearchIn() == null ? SearchIn.ALL : condition.getSearchIn();
             for (String term : condition.getTerms()) {
-                where.and(termMatches(term, searchIn));
+                where.and(termMatches(term));
             }
         }
         if (condition.isLevelNone()) {
@@ -188,15 +188,13 @@ public class WorkRepositoryImpl implements WorkRepositoryCustom {
     }
 
     /**
-     * 02 §3-1 2번: 단어가 어느 칸에 부분 일치해야 하는가 — 검색 기준 {@code in} 이 OR 묶음만 좁힌다(기획 04 §4-2).
-     * {@code ALL} 은 기준이 없던 시절과 같은 묶음(곡 칸 + 작곡가 칸)이고, 정규화·AND·정렬은 기준과 무관하게 그대로다.
+     * 02 §3-1 2번: 단어가 어느 칸에 부분 일치해야 하는가 — <b>곡 칸 + 작곡가 칸을 함께</b> 본다.
+     *
+     * <p>검색 기준 {@code in} 으로 이 OR 묶음을 좁히던 분기는 2026-11-27 철회됐다(기획 04 §4-A, 03 §34-3) —
+     * 옛 {@code ALL} 과 한 글자도 다르지 않은 묶음이고 정규화·AND·정렬도 그대로다.
      */
-    private BooleanExpression termMatches(String term, SearchIn searchIn) {
-        return switch (searchIn) {
-            case TITLE -> titleFieldsContain(term);
-            case COMPOSER -> composerFieldsContain(term);
-            case ALL -> titleFieldsContain(term).or(composerFieldsContain(term));
-        };
+    private BooleanExpression termMatches(String term) {
+        return titleFieldsContain(term).or(composerFieldsContain(term));
     }
 
     /** 곡 칸 — 한국어 제목·원어 제목·곡 별칭·작품번호. 작품번호는 곡을 부르는 이름이라 여기다(02 §3-1 표). */
@@ -262,9 +260,13 @@ public class WorkRepositoryImpl implements WorkRepositoryCustom {
         WorkSortOrder sortOrder = condition.getSortOrder() == null ? WorkSortOrder.RELEVANCE : condition.getSortOrder();
         switch (sortOrder) {
             case RELEVANCE -> {
-                orders.add(relevance(condition.getWholeTerm()).desc());
-                orders.add(WORK.downloadCount.desc());
-                orders.add(WORK.id.asc());
+                if (condition.hasMatchedComposers()) {
+                    orders.addAll(composerMatchOrders(condition));
+                } else {
+                    orders.add(relevance(condition.getWholeTerm()).desc());
+                    orders.add(WORK.downloadCount.desc());
+                    orders.add(WORK.id.asc());
+                }
             }
             case DOWNLOADS -> {
                 orders.add(WORK.downloadCount.desc());
@@ -284,10 +286,44 @@ public class WorkRepositoryImpl implements WorkRepositoryCustom {
         return orders.toArray(new OrderSpecifier<?>[0]);
     }
 
+    /**
+     * 02 §3-1 정렬 <b>4-b</b> — 작곡가 카드가 뜬 검색의 목록은 <b>두 묶음을 이은 하나</b>다
+     * (가) 걸린 작곡가의 곡: 다운로드 → 난이도 → 가나다 → id (일치도 미사용)
+     * (나) 그 밖의 곡: 일치도 → 다운로드 → id (4-a 와 같다)
+     *
+     * <p><b>키 하나짜리 {@code ORDER BY} 로 두 정렬을 함께 담는다</b> — 페이지 20개 계약이 있어 "한 페이지를
+     * 뽑고 메모리에서 다시 세우기" 는 2페이지부터 틀린다(03 §38-1 결정 ③). 첫 키가 두 묶음을 완전히 가르므로
+     * 각 묶음 안에서 상대 묶음의 키는 상수(0·NULL)가 되어 영향이 없다.
+     */
+    private List<OrderSpecifier<?>> composerMatchOrders(WorkSearchCondition condition) {
+        BooleanExpression inMatchedComposers = COMPOSER.id.in(condition.getMatchedComposerIds());
+        NumberExpression<Integer> group = new CaseBuilder().when(inMatchedComposers).then(0).otherwise(1);
+        // (나)에만 걸리는 일치도 — (가)에서는 상수 0 이라 순서를 바꾸지 못한다(별칭 전방·정확 일치도 마찬가지다)
+        NumberExpression<Integer> relevanceForB = new CaseBuilder()
+                .when(inMatchedComposers).then(0)
+                .otherwise(relevance(condition.getWholeTerm()));
+        // (가)에만 걸리는 난이도·가나다 — 기획이 말한 "큐레이션 노출 순서(입문 → 고급)" 가 level 이다(03 §38-1 결정 ①)
+        NumberExpression<Integer> levelForA = new CaseBuilder()
+                .when(inMatchedComposers).then(levelOrder())
+                .otherwise(0);
+        StringExpression titleKoForA = new CaseBuilder()
+                .when(inMatchedComposers).then(WORK.titleKo)
+                .otherwise(Expressions.nullExpression(String.class));
+
+        return List.of(
+                group.asc(),
+                relevanceForB.desc(),
+                WORK.downloadCount.desc(),
+                levelForA.asc(),
+                // title_ko 는 NULL 이 올 수 있다(고아 곡, 01_ERD §6) — MySQL ASC 기본은 NULL 이 앞이라 명시한다
+                new OrderSpecifier<>(Order.ASC, titleKoForA, OrderSpecifier.NullHandling.NullsLast),
+                WORK.id.asc());
+    }
+
     /** 02 §3-1 4번 일치도: 제목·별칭 정확 3 / 전방 2 / 그 외 1. */
     private NumberExpression<Integer> relevance(String wholeTerm) {
         if (wholeTerm == null || wholeTerm.isEmpty()) {
-            return com.querydsl.core.types.dsl.Expressions.numberTemplate(Integer.class, "1");
+            return Expressions.numberTemplate(Integer.class, "1");
         }
         BooleanExpression exactAlias = JPAExpressions.selectOne().from(SUB_ALIAS)
                 .where(SUB_ALIAS.work.eq(WORK), SUB_ALIAS.aliasNormalized.eq(wholeTerm))

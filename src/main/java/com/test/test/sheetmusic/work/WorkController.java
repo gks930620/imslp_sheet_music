@@ -26,17 +26,23 @@ public class WorkController {
 
     private final WorkQueryService workQueryService;
 
+    /**
+     * 검색 (02 §3-1).
+     *
+     * <p><b>검색 기준 {@code in} 은 2026-11-27 철회됐다</b>(기획 04 §0-5·§4-A, 03 §34-3). 통합 검색 하나뿐이라
+     * 받을 파라미터도 없지만, 이미 공유된 {@code ?in=TITLE} 링크가 살아 있어야 하므로 <b>400 을 내지 않는다</b> —
+     * 선언하지 않은 쿼리 파라미터는 Spring 이 그냥 버리므로 옛 링크가 그대로 통합 결과로 열린다(04 §4-A-5).
+     */
     @GetMapping("/search")
     public ResponseEntity<ApiResponse<WorkSearchResponseDTO>> search(
             @RequestParam String q,
-            @RequestParam(name = "in", required = false) String searchIn,
             @RequestParam(required = false) String section,
             @RequestParam(required = false) String level,
             @RequestParam(required = false) String pages,
             @RequestParam(required = false) Boolean downloadable,
             @PageableDefault(size = 20) Pageable pageable) {
         return ResponseEntity.ok(ApiResponse.success(
-                workQueryService.search(q, searchIn, section, level, pages, downloadable, pageable)));
+                workQueryService.search(q, section, level, pages, downloadable, pageable)));
     }
 
     @GetMapping("/popular")
@@ -46,18 +52,7 @@ public class WorkController {
         return ResponseEntity.ok(ApiResponse.success(workQueryService.popular(section, limit)));
     }
 
-    /**
-     * 최근 본 곡의 "지금 정보" (02 §3-9) — 브라우저가 든 곡 id 목록을 받아 지금의 요약을 돌려준다.
-     *
-     * <p>{@code /{id}} 보다 <b>먼저 잡히는 리터럴 경로</b>다(선언 순서가 아니라 패턴 구체성이 정한다).
-     * {@code ids} 가 아예 없으면 400 {@code MISSING_PARAMETER} — 화면은 저장된 곡이 0개면 요청을 보내지 않는다.
-     */
-    @GetMapping("/recent")
-    public ResponseEntity<ApiResponse<List<WorkSummaryDTO>>> recent(
-            @RequestParam String ids,
-            @RequestParam(required = false) String section) {
-        return ResponseEntity.ok(ApiResponse.success(workQueryService.recent(ids, section)));
-    }
+    // 최근 본 곡(GET /api/works/recent)은 2026-11-27 폐기됐다 — 02 §3-9, 기획 01 §18-1·§18-2.
 
     /** 곡 상세는 {@code section} 을 받지 않는다 — 곡이 스스로 구분을 알고 응답에 싣는다(02 §0-7). */
     @GetMapping("/{id}")

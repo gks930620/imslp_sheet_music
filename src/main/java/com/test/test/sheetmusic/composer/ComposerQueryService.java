@@ -1,8 +1,6 @@
 package com.test.test.sheetmusic.composer;
 
-import com.test.test.common.exception.BusinessRuleException;
 import com.test.test.common.exception.EntityNotFoundException;
-import com.test.test.sheetmusic.composer.dto.ComposerCardDTO;
 import com.test.test.sheetmusic.composer.dto.ComposerDetailDTO;
 import com.test.test.sheetmusic.composer.dto.ComposerListDTO;
 import com.test.test.sheetmusic.composer.repository.ComposerRepository;
@@ -19,15 +17,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 공개 작곡가 API (02 §3-5 ~ §3-7). "공개 곡 1개 이상" 의 뜻은 악기 구분이 붙으면서
+ * 공개 작곡가 API (02 §3-5 · §3-7). "공개 곡 1개 이상" 의 뜻은 악기 구분이 붙으면서
  * <b>"그 구분에서 공개 곡 1개 이상"</b> 으로 좁아졌다(02 §0-7) — 작곡가는 구분에 속하지 않으므로 곡 수만 구분 기준이다.
+ *
+ * <p>§3-6 {@code featured} 는 2026-12-07 폐기됐다 — 쓰는 화면이 0개였고 §3-5 와 같은 데이터의 중복 창구였다.
  */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ComposerQueryService {
-
-    private static final int FEATURED_MAX_LIMIT = 20;
 
     private final ComposerRepository composerRepository;
     private final WorkRepository workRepository;
@@ -45,24 +43,6 @@ public class ComposerQueryService {
             items.add(ComposerListDTO.Item.from(row.composer, row.workCount));
         }
         return ComposerListDTO.builder().total(items.size()).composers(items).build();
-    }
-
-    /** §3-6 — 그 구분의 공개 곡 수 많은 순(동률 name_ko 순). */
-    public List<ComposerCardDTO> featured(String section, int limit) {
-        if (limit < 1) {
-            throw new BusinessRuleException("limit 값이 올바르지 않아요: " + limit);
-        }
-        List<Row> rows = publicRows(Section.from(section));
-        rows.sort(Comparator
-                .comparingLong((Row row) -> row.workCount).reversed()
-                .thenComparing(row -> row.composer.getNameKo(), Comparator.nullsLast(Comparator.naturalOrder()))
-                .thenComparing(row -> row.composer.getId()));
-
-        List<ComposerCardDTO> cards = new ArrayList<>();
-        for (Row row : rows.stream().limit(Math.min(limit, FEATURED_MAX_LIMIT)).toList()) {
-            cards.add(ComposerCardDTO.from(row.composer, row.workCount));
-        }
-        return cards;
     }
 
     /** §3-7 — {@code workCount} 만 구분 기준이고 404 조건은 바뀌지 않는다: 그 구분에 곡이 0개여도 200. */

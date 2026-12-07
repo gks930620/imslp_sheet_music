@@ -8,8 +8,11 @@ import { buildWorkQuery } from "../../lib/workQuery.js";
 
 /** 08 §2-3 — 검색어를 작은따옴표로, 15자 넘으면 앞 15자 + … */
 const KEYWORD_MAX = 15;
-/** 돌아가기 링크가 그대로 되돌려 주는 검색 상태 (08 §2-3 — 검색어만이 아니라 필터·페이지까지) */
-const RESTORED_KEYS = ["q", "in", "level", "pages", "downloadable", "page"];
+/**
+ * 돌아가기 링크가 그대로 되돌려 주는 검색 상태 (08 §2-3 — 검색어만이 아니라 필터·페이지까지).
+ * `SectionTabs` 의 RESTORED_KEYS 와 같은 목록이다. `in`(검색 기준)은 철회돼 빠졌다(03_기술결정 §34-3·§36-3).
+ */
+const RESTORED_KEYS = ["q", "level", "pages", "downloadable", "page"];
 
 function shorten(keyword) {
   return keyword.length > KEYWORD_MAX ? `${keyword.slice(0, KEYWORD_MAX)}…` : keyword;

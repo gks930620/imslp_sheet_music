@@ -7,8 +7,9 @@ const FILTER_KEYS = ["level", "pages", "downloadable"];
 /**
  * API 로 그대로 넘기는 쿼리 이름. 화면 전용 쿼리(`from`)는 여기 없다 — 서버에 그런 파라미터가 없다(02 §0-5).
  * 구분 `section` 도 여기 없다 — 주소 쿼리가 아니라 경로에서 읽어 화면이 따로 싣는다(02 §0-7).
+ * 검색 기준 `in` 은 2026-11-27 에 빠졌다(기획 04 §0-5 철회, 03 §34-3) — 옛 주소에 붙어 와도 서버로 넘기지 않는다.
  */
-export const FORWARDED_KEYS = ["q", "in", "sort", "level", "pages", "downloadable", "page"];
+export const FORWARDED_KEYS = ["q", "sort", "level", "pages", "downloadable", "page"];
 
 export function readWorkFilters(searchParams) {
   const levels = (searchParams.get("level") ?? "").split(",").filter(Boolean);

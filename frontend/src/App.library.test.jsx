@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import App from "./App.jsx";
 import { renderWithProviders, readLocation } from "./test/renderWithProviders.jsx";
 import { mockFetch } from "./test/apiMock.js";
-import { featuredComposers, popularWorks } from "./test/fixtures.js";
+import { popularWorks } from "./test/fixtures.js";
 import { favoritesResponse, downloadsResponse, libraryCounts } from "./test/fixtures.library.js";
 import { findText } from "./test/text.js";
 
@@ -18,7 +18,6 @@ import { findText } from "./test/text.js";
 function renderApp(route, auth = "user") {
   mockFetch([
     { url: /\/api\/works\/popular/, data: popularWorks(3) },
-    { url: /\/api\/composers\/featured/, data: featuredComposers(3) },
     { url: /\/api\/works\/recent/, data: [] },
     { url: /\/api\/me\/library\/favorites/, data: favoritesResponse({ counts: libraryCounts(2, 1) }) },
     { url: /\/api\/me\/library\/downloads/, data: downloadsResponse({ counts: libraryCounts(2, 1) }) },

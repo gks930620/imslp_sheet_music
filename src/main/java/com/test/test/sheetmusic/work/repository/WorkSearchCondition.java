@@ -2,7 +2,6 @@ package com.test.test.sheetmusic.work.repository;
 
 import com.test.test.sheetmusic.work.Level;
 import com.test.test.sheetmusic.work.PagesFilter;
-import com.test.test.sheetmusic.work.SearchIn;
 import com.test.test.sheetmusic.work.Section;
 import java.util.List;
 import lombok.AllArgsConstructor;
@@ -26,8 +25,14 @@ public class WorkSearchCondition {
     /** 전체 검색어를 공백 없이 정규화한 값 — 일치도 계산용. */
     private String wholeTerm;
 
-    /** 검색 기준 (02 §3-1 {@code in}) — 단어가 찾는 칸을 정한다. null 이면 ALL. */
-    private SearchIn searchIn;
+    /**
+     * 그 검색어에 걸린 작곡가 id 전원 (02 §3-1 정렬 4-b). <b>카드 3장이 아니라 전원</b>이다 —
+     * 카드에 못 든 4번째 작곡가의 곡도 (가) 묶음이다(03 §38-1 결정 ②).
+     *
+     * <p>비어 있으면(=카드 없음) 정렬에 묶음 키를 아예 넣지 않아 옛 쿼리와 완전히 같아진다 — 그래야
+     * 카드 없는 검색의 정렬 계약이 한 글자도 흔들리지 않는다(4-a).
+     */
+    private List<Long> matchedComposerIds;
 
     /**
      * 악기 구분 (02 §0-7). 공개 API 는 항상 채운다. <b>null 이면 구분을 걸지 않는다</b> —
@@ -54,12 +59,12 @@ public class WorkSearchCondition {
 
     private WorkSortOrder sortOrder;
 
-    /** 필터(난이도·쪽수·바로받기·상태)를 뺀 조건 — unfilteredTotal 계산용. 검색어·기준·구분은 그대로다. */
+    /** 필터(난이도·쪽수·바로받기·상태)를 뺀 조건 — unfilteredTotal 계산용. 검색어·구분은 그대로다. */
     public WorkSearchCondition withoutFilters() {
         return WorkSearchCondition.builder()
                 .terms(terms)
                 .wholeTerm(wholeTerm)
-                .searchIn(searchIn)
+                .matchedComposerIds(matchedComposerIds)
                 .section(section)
                 .composerId(composerId)
                 .includeHidden(includeHidden)
@@ -67,20 +72,9 @@ public class WorkSearchCondition {
                 .build();
     }
 
-    /**
-     * 같은 구분 · 같은 검색어 · 기준 ALL · 필터 없음 — {@code totalInAll} 계산용 (02 §3-1).
-     * 0건 화면 [B] 는 필터를 다 푼 뒤에만 나오므로 필터를 넣어 세면 [A] 를 지나온 화면에서만 맞는 숫자가 된다.
-     */
-    public WorkSearchCondition allScopeWithoutFilters() {
-        return WorkSearchCondition.builder()
-                .terms(terms)
-                .wholeTerm(wholeTerm)
-                .searchIn(SearchIn.ALL)
-                .section(section)
-                .composerId(composerId)
-                .includeHidden(includeHidden)
-                .sortOrder(sortOrder)
-                .build();
+    /** 02 §3-1 4-b 가 적용되는가 — 걸린 작곡가가 1명 이상일 때만 두 묶음으로 갈린다. */
+    public boolean hasMatchedComposers() {
+        return matchedComposerIds != null && !matchedComposerIds.isEmpty();
     }
 
     public boolean hasFilters() {

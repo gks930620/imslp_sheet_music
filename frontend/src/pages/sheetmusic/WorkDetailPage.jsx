@@ -20,7 +20,6 @@ import { callApi, callPublicApi } from "../../lib/http.js";
 import { MANUSCRIPT_NOTE, formatEditionKind, formatEditionScope, formatFileSizeCompact } from "../../lib/format.js";
 import { findSectionByCode, linkSection } from "../../lib/sections.js";
 import { LOGIN_REASON, loginHref, peekLoginIntent, saveLoginIntent, takeLoginIntent } from "../../lib/loginIntent.js";
-import { rememberRecentWork } from "../../lib/recentWorks.js";
 
 /**
  * 기획 §F3-6 · §5 예외표 — previewUrl 이 없는 이유가 "파일이 없다" 가 아니라 "판정이 안 끝났다" 일 때의 문구.
@@ -125,15 +124,8 @@ export function WorkDetailPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, isAuthenticated, work, id]);
 
-  /**
-   * 03_기술결정 §23 — 곡 상세가 **정상으로 그려진 뒤에만** 이 브라우저의 최근 본 곡에 남긴다.
-   * 404·불러오기 실패는 남기지 않는다(8-E 9). 구분은 곡이 스스로 아는 값이다(02 §3-3 section).
-   */
-  const recentSectionCode = findSectionByCode(work?.section)?.code ?? linkSection(section).code;
-  useEffect(() => {
-    if (!work) return;
-    rememberRecentWork(recentSectionCode, work.id);
-  }, [work, recentSectionCode]);
+  // 최근 본 곡은 **기능째 폐기**됐다(기획 01 §18-2 · 05 §4-0, 03_기술결정 §34-2) — 여기서 저장하지 않는다.
+  // 쌓인 기록을 지우는 일만 남았고 그건 Layout 이 마운트에서 한 번 한다.
 
   // 기획 04 §1-4 · 02 §7 — 응답 section 이 주소의 구분과 다르면 그 구분 주소로 replace(자기 교정).
   // 옛 주소 /works/:id 는 라우터가 먼저 /piano/… 로 보내므로 여기서는 늘 구분 안에 있다. 구분 밖에서 열렸거나

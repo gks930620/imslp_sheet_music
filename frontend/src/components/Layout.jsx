@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useSection, useSectionPath } from "../hooks/useSection.js";
 import { peekLoginIntent } from "../lib/loginIntent.js";
+import { purgeRecentWorks } from "../lib/recentWorks.js";
 import { SearchBar } from "./sheetmusic/SearchBar.jsx";
 import { SectionTabs } from "./sheetmusic/SectionTabs.jsx";
 import { AdminBanner } from "./sheetmusic/admin/AdminBanner.jsx";
@@ -46,6 +47,15 @@ export function Layout() {
     navigate(intent.returnTo, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, isAuthenticated]);
+
+  /**
+   * 최근 본 곡 폐기의 뒷정리 — 03_기술결정 §34-2. 기능은 사라졌지만 **쌓인 기록은 브라우저에 남아 있다.**
+   * 어느 화면으로 들어와도 한 번은 지나는 자리라 여기서 한 번만 지운다(홈에만 두면 곡 상세 링크로 들어온
+   * 브라우저에는 기록이 남는다). 지울 것이 없으면 아무 일도 일어나지 않는다.
+   */
+  useEffect(() => {
+    purgeRecentWorks();
+  }, []);
 
   const handleLogout = async () => {
     await logout();

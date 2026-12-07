@@ -67,17 +67,6 @@ export function popularWorks(count = 10) {
   );
 }
 
-/** §3-6 ComposerCardDTO[] */
-export function featuredComposers(count = 8) {
-  const names = ["쇼팽", "베토벤", "바흐", "모차르트", "슈베르트", "드뷔시", "리스트", "슈만", "브람스", "그리그"];
-  return Array.from({ length: count }, (_, i) => ({
-    id: i + 1,
-    nameKo: names[i],
-    nameOriginal: `Composer ${i + 1}`,
-    workCount: 24 - i,
-  }));
-}
-
 /** §3-1 검색 응답 data */
 export function searchResponse({
   q = "녹턴",

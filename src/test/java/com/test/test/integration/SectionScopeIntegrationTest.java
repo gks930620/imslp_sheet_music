@@ -84,18 +84,18 @@ class SectionScopeIntegrationTest extends SheetMusicFixtureSupport {
         }
 
         @Test
-        @DisplayName("unfilteredTotal·totalInAll·작곡가 카드도 그 구분 안에서 센다")
+        @DisplayName("unfilteredTotal·작곡가 카드도 그 구분 안에서 센다")
         void totalsAndComposerCards_areScoped() throws Exception {
             Fixture fixture = givenOnePianoAndOneViolinWork();
 
-            JsonNode piano = search(TAG, "PIANO", null);
+            JsonNode piano = search(TAG, "PIANO");
             assertThat(piano.path("unfilteredTotal").asLong())
                     .isEqualTo(piano.path("works").path("totalElements").asLong());
 
             // 바이올린 전용 작곡가는 피아노 구분의 작곡가 카드에 나오지 않는다
-            JsonNode cards = search(fixture.violinComposerName(), "PIANO", null).path("composers");
+            JsonNode cards = search(fixture.violinComposerName(), "PIANO").path("composers");
             assertThat(cards).isEmpty();
-            assertThat(search(fixture.violinComposerName(), "VIOLIN", null).path("composers")).isNotEmpty();
+            assertThat(search(fixture.violinComposerName(), "VIOLIN").path("composers")).isNotEmpty();
         }
     }
 
@@ -134,14 +134,7 @@ class SectionScopeIntegrationTest extends SheetMusicFixtureSupport {
                     .containsExactly(fixture.violinComposerId());
         }
 
-        @Test
-        @DisplayName("§3-6 featured 도 같은 규칙")
-        void featured_isScoped() throws Exception {
-            Fixture fixture = givenOnePianoAndOneViolinWork();
-
-            assertThat(composerIds("/api/composers/featured?limit=20", "VIOLIN"))
-                    .containsExactly(fixture.violinComposerId());
-        }
+        // §3-6 featured 는 2026-12-07 폐기됐다(02 §3-6) — 구분 적용 검증도 함께 지웠다.
 
         @Test
         @DisplayName("§3-7 작곡가 상세: workCount 만 구분 기준이고 404 조건은 바뀌지 않는다 (곡 0개여도 200)")
@@ -263,13 +256,10 @@ class SectionScopeIntegrationTest extends SheetMusicFixtureSupport {
         entityManager.clear();
     }
 
-    private JsonNode search(String q, String section, String in) throws Exception {
+    private JsonNode search(String q, String section) throws Exception {
         var request = get("/api/works/search").param("q", q);
         if (section != null) {
             request = request.param("section", section);
-        }
-        if (in != null) {
-            request = request.param("in", in);
         }
         MvcResult result = mockMvc.perform(request).andExpect(status().isOk()).andReturn();
         return objectMapper.readTree(result.getResponse().getContentAsString()).path("data");
@@ -277,7 +267,7 @@ class SectionScopeIntegrationTest extends SheetMusicFixtureSupport {
 
     private List<Long> searchIds(String q, String section) throws Exception {
         List<Long> ids = new ArrayList<>();
-        for (JsonNode item : search(q, section, null).path("works").path("content")) {
+        for (JsonNode item : search(q, section).path("works").path("content")) {
             ids.add(item.path("id").asLong());
         }
         return ids;

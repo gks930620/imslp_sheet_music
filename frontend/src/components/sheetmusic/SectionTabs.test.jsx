@@ -60,20 +60,22 @@ describe("SectionTabs — 필터가 아니라 화면 이동이다 (08 §1-2)", (
 // 준비 중 탭은 검색 결과 화면에서 누르면 검색 상태를 그 주소에 실어 간다 —
 // 그래야 준비 중 안내 화면(SectionPreparingPage)이 그 쿼리로 "돌아가기" 링크를 만든다(08 §2-3).
 // 기획 04 인수 조건 8-A 8(검색에서 준비 중 탭 → 검색어 든 돌아가기 링크)·8-A 9(검색 밖에서는 없음).
-// 실어 가는 건 검색 상태 6개(q·in·level·pages·downloadable·page)뿐이고, `in=ALL` 은 기본값이라 생략된다.
-// 주소의 값은 있는 그대로 옮긴다(재가공하지 않는다) — `in` 은 대문자 enum 표기(searchScope.js·02 §3-1).
+// 실어 가는 건 검색 상태 **5개**(q·level·pages·downloadable·page)다.
+// 2026-11-27 — 검색 기준 `in` 이 철회되면서(기획 04 §0-5, 03 §34-3) 이 목록에서도 빠진다. 옛 주소에 `in` 이 붙어 있어도
+// **다음 구분으로 끌고 가지 않는다**: 아무 데서도 읽지 않는 값이 주소에만 계속 따라다니면
+// 다음 사람이 "아직 기준이 있나" 를 다시 묻는다(응답에서 `in` 을 뺀 것과 같은 이유).
 function href(link) {
   return new URL(link.getAttribute("href"), "http://x");
 }
 
 describe("SectionTabs — 준비 중 탭이 검색 상태를 실어 간다 (08 §2-3, 인수 조건 8-A 8·9)", () => {
-  it("검색 결과 화면에서 준비 중 탭은 검색 상태(q·in·level·pages·downloadable·page)를 그 주소에 싣는다", () => {
+  it("검색 결과 화면에서 준비 중 탭은 검색 상태(q·level·pages·downloadable·page)를 그 주소에 싣는다 — 철회된 in 은 버린다", () => {
     render("/piano/search?q=녹턴&in=TITLE&level=ELEMENTARY&pages=LE10&downloadable=true&page=1");
     for (const name of [/바이올린/, /오케스트라/]) {
       const url = href(tabs().getByRole("link", { name }));
       expect(url.pathname).toBe(name.source.includes("바이올린") ? "/violin" : "/orchestra");
       expect(url.searchParams.get("q")).toBe("녹턴");
-      expect(url.searchParams.get("in")).toBe("TITLE");
+      expect(url.searchParams.has("in")).toBe(false);
       expect(url.searchParams.get("level")).toBe("ELEMENTARY");
       expect(url.searchParams.get("pages")).toBe("LE10");
       expect(url.searchParams.get("downloadable")).toBe("true");

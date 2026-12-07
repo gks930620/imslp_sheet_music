@@ -964,73 +964,12 @@ a {
   background-color: var(--color-primary-light);
 }
 
-.home-sections {
-  display: grid;
-  gap: var(--space-8);
-  margin-top: var(--space-8);
-}
-
-.section-title-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.home-empty {
-  text-align: center;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-md);
-  padding: var(--space-8) 0;
-}
-
-.composer-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: var(--space-3);
-}
-
-.composer-card {
-  background-color: var(--color-surface);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
-  padding: var(--space-4);
-  text-decoration: none;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-height: var(--touch-target);
-  transition: box-shadow var(--duration-fast), transform var(--duration-fast);
-}
-
-.composer-card:hover {
-  box-shadow: var(--shadow-md);
-  transform: translateY(-2px);
-}
-
-.composer-card-name {
-  font-size: var(--font-size-base);
-  font-weight: var(--font-weight-medium);
-  color: var(--color-text);
-}
-
-.composer-card-count {
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
-}
-
-@media (min-width: 600px) {
-  .composer-grid {
-    grid-template-columns: repeat(4, 1fr);
-  }
-}
-
+/* 홈의 인기곡·작곡가·최근 본 곡 블록은 2026-11-27 에 빠졌다(기획 01 §18-1 — "구글처럼 검색만").
+   그 블록들의 그리드·카드 규칙(`.home-sections` `.composer-grid` `.composer-card` …)도 함께 지웠다 —
+   작곡가 목록 화면은 자기 규칙을 쓴다(`.composer-list-*`). 홈에 남은 것은 제목·설명·검색창·예시 칩뿐이다 */
 @media (min-width: 1024px) {
   .home-title {
     font-size: var(--font-size-display);
-  }
-
-  .home-sections {
-    grid-template-columns: 7fr 5fr;
   }
 }
 
@@ -3374,77 +3313,8 @@ a {
   }
 }
 
-/* --- ② 검색 기준 세그먼트 SearchScopeSelect — 검색창 바로 위, 왼쪽 정렬(08 §4-1·§4-2) ---- */
-.search-scope {
-  display: flex;
-  justify-content: flex-start; /* 홈에서도 가운데 정렬하지 않는다 — 검색창 왼쪽 끝에 맞춘다(08 §7 F6) */
-  margin: var(--space-4) 0 var(--space-2);
-}
-
-.home-search .search-scope {
-  margin-top: 0; /* 한 줄 설명이 이미 아래 여백(--space-6)을 가진다 */
-}
-
-.scope-select {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr); /* 모바일: 폭 100% 3등분 */
-  width: 100%;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background-color: var(--color-surface);
-  overflow: hidden;
-}
-
-.scope-select-option {
-  height: var(--touch-target);
-  border: none;
-  border-left: 1px solid var(--color-border);
-  background: none;
-  cursor: pointer;
-  font-family: var(--font-family);
-  font-size: var(--font-size-md);
-  color: var(--color-text-secondary);
-}
-
-.scope-select-option:first-child {
-  border-left: none;
-}
-
-.scope-select-option:hover {
-  background-color: var(--color-surface-muted);
-}
-
-.scope-select-option.selected {
-  background-color: var(--color-primary-light);
-  color: var(--color-primary);
-  font-weight: var(--font-weight-medium);
-}
-
-/* 컨테이너가 overflow:hidden 이라 포커스 링을 안쪽으로(00 §3-16) */
-.scope-select-option:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: -2px;
-}
-
-@media (min-width: 600px) {
-  .scope-select {
-    display: inline-flex;
-    width: auto;
-  }
-
-  .scope-select-option {
-    height: 40px;
-    padding: 0 var(--space-4);
-  }
-}
-
-/* 결과 건수 옆 기준 표시 `· 곡명에서 찾음` — 사실 고지(화면정의 02 요소표) */
-.search-count-scope {
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-regular);
-  color: var(--color-text-muted);
-}
-
+/* 검색 기준 세그먼트(`.search-scope` `.scope-select`)는 2026-11-27 에 철회됐다(기획 04 §0-5) —
+   컴포넌트·모듈과 함께 규칙도 지웠다. 검색은 통합 하나뿐이라 검색창 위에 고르는 자리가 없다 */
 .search-count-skeleton {
   height: 24px;
   max-width: 320px;
@@ -3454,12 +3324,6 @@ a {
 /* 준비 중 구분에서 헤더 검색으로 왔을 때의 한 줄(08 §2-4) — 검색창 아래, 작곡가 카드 위 */
 .search-from-notice {
   margin-bottom: var(--space-4);
-}
-
-/* [C] 0건의 사실 고지 줄 `지금은 '곡명'에서만 찾고 있어요` — 버튼이 아니다(08 §4-7) */
-.search-no-match-scope {
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
 }
 
 /* --- 준비 중 구분 안내 SectionPreparingPage (08 §2) — 빈 상태 패턴 재사용, 출구 2개 ---- */
@@ -3707,28 +3571,7 @@ a {
   font-weight: var(--font-weight-medium);
 }
 
-/* --- 홈 "최근 본 곡" (01_홈 2026-09-20) ------------------------------- */
-.home-recent .section-title-row {
-  margin-bottom: var(--space-3);
-}
-
-/* 저장된 곡이 없으면 이 규칙들은 아예 걸리지 않는다 — 첫 방문 홈은 2026-09-10 시안 그대로다(8-E 2, 8-G 4) */
-@media (min-width: 1024px) {
-  .home-sections.has-recent .home-recent {
-    grid-column: 1;
-    grid-row: 1;
-  }
-
-  .home-sections.has-recent .home-popular {
-    grid-column: 1;
-    grid-row: 2;
-  }
-
-  .home-sections.has-recent .home-composers {
-    grid-column: 2;
-    grid-row: 1 / span 2; /* 작곡가 열은 두 블록 옆에 걸쳐 선다 — 아래로 밀리지 않는다 */
-  }
-}
+/* 홈 "최근 본 곡"(01_홈 2026-09-20)의 규칙은 기능 폐기와 함께 지웠다 — 기획 01 §18-2 · 05 §4-0 */
 
 /* --- Toast 되돌리기 변형 (00 §3-11) ----------------------------------
    한 줄 배치는 이제 `.toast` 가 공통으로 맡는다(아이콘·닫기가 늘 있으므로). 여기서는 간격만 넓힌다 —

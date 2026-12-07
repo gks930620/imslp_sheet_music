@@ -26,7 +26,6 @@ import com.test.test.sheetmusic.work.repository.WorkSortOrder;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -47,9 +46,6 @@ public class WorkQueryService {
     private static final int SAME_COMPOSER_LIMIT = 5;
     private static final int POPULAR_MAX_LIMIT = 20;
 
-    /** 최근 본 곡 상한 (02 §3-9) — 브라우저가 담는 개수와 같다(03 §23). */
-    private static final int RECENT_MAX = 10;
-
     private final WorkRepository workRepository;
     private final ComposerRepository composerRepository;
     private final EditionRepository editionRepository;
@@ -60,10 +56,18 @@ public class WorkQueryService {
     // ===== §3-1 검색 =====
 
     /**
-     * @param searchIn 검색 기준 {@code in} — 알 수 없는 값은 오류가 아니라 ALL 이다(02 §3-1 관용 규칙)
-     * @param section  악기 구분 — 생략 시 PIANO, 정의되지 않은 값은 400 (02 §0-7). 곡 목록·총계·작곡가 카드 전부 그 구분 안이다
+     * 통합 검색 — 검색어 하나로 곡 칸과 작곡가 칸을 함께 찾는다 (02 §3-1).
+     *
+     * <p><b>검색 기준 {@code in} 은 2026-11-27 철회됐다</b>(기획 04 §0-5·§4-A). 좁히기가 없으니 분기도 없고,
+     * 응답의 {@code in}·{@code totalInAll} 도 사라졌다 — 그릴 기준이 없는데 값을 남기면 다음 사람이 기준을 다시 묻는다(03 §34-3).
+     *
+     * <p><b>정렬은 작곡가가 걸렸는가로 두 갈래다</b>(2026-12-07, 02 §3-1 4-a·4-b). 걸린 작곡가가 있으면
+     * 그 작곡가의 곡이 전부 앞에 서고(다운로드 → 난이도 → 가나다), 제목에 그 이름이 든 남의 곡이 뒤에 선다
+     * (일치도 → 다운로드). 걸린 작곡가가 없으면 옛 정렬과 한 글자도 다르지 않다.
+     *
+     * @param section 악기 구분 — 생략 시 PIANO, 정의되지 않은 값은 400 (02 §0-7). 곡 목록·총계·작곡가 카드 전부 그 구분 안이다
      */
-    public WorkSearchResponseDTO search(String q, String searchIn, String section, String level, String pages,
+    public WorkSearchResponseDTO search(String q, String section, String level, String pages,
                                         Boolean downloadable, Pageable pageable) {
         if (q == null || q.isBlank()) {
             throw FieldValidationException.of("q", "검색어를 입력해 주세요", q);
@@ -75,13 +79,27 @@ public class WorkQueryService {
         if (terms.isEmpty()) {
             throw FieldValidationException.of("q", "검색어를 입력해 주세요", q);
         }
-        SearchIn scope = SearchIn.from(searchIn);
         Section sectionScope = Section.from(section);
+
+        // 🚨 걸린 작곡가를 **먼저** 구한다 — 그 id 목록이 목록 정렬(4-b)과 matchedAlias(6-0)를 함께 판정하는
+        // 유일한 기준이기 때문이다(03 §38-1 결정 ④). 뒤에 계산하면 "어떤 곡이 (가)인가" 를 묻는 곳이 둘이 되고,
+        // 둘이 어긋나는 순간 카드 아래 목록과 별칭 줄이 서로 다른 말을 한다. 쿼리 수는 그대로다(집계 1회).
+        //
+        // 작곡가 카드는 규칙 5 하나로만 정해진다 — 기준이 없어졌으니 "곡명이면 카드 없음" 분기도 없다(02 §3-1).
+        // 작곡가별 공개 곡 수는 한 번만 집계해 카드 조립·정렬에 함께 쓴다(요청당 1회).
+        Map<Long, Long> counts = publicWorkCounts(sectionScope);
+        List<ComposerEntity> matched = matchingComposersWithPublicWorks(terms, counts);
+        List<ComposerCardDTO> cards = new ArrayList<>();
+        for (ComposerEntity composer : matched.stream().limit(COMPOSER_CARD_LIMIT).toList()) {
+            cards.add(ComposerCardDTO.from(composer, counts.getOrDefault(composer.getId(), 0L)));
+        }
+        // 카드는 최대 3명이지만 묶음 판정은 **걸린 작곡가 전원**이다(02 §3-1 4-b, 03 §38-1 결정 ②).
+        List<Long> matchedComposerIds = matched.stream().map(ComposerEntity::getId).toList();
 
         WorkSearchCondition condition = WorkSearchCondition.builder()
                 .terms(terms)
                 .wholeTerm(SearchNormalizer.normalize(q))
-                .searchIn(scope)
+                .matchedComposerIds(matchedComposerIds)
                 .section(sectionScope)
                 .levels(Level.parseCsv(level))
                 .pages(PagesFilter.from(pages))
@@ -93,30 +111,14 @@ public class WorkQueryService {
         long unfilteredTotal = condition.hasFilters()
                 ? workRepository.count(condition.withoutFilters())
                 : page.getTotalElements();
-        // 0건 화면 [B] 재료 — 기준이 ALL 이면 질문 자체가 성립하지 않으므로 null 이고 쿼리도 더 돌리지 않는다(02 §3-1).
-        Long totalInAll = scope == SearchIn.ALL ? null : workRepository.count(condition.allScopeWithoutFilters());
-
-        // 곡명 기준은 "작곡가를 찾지 않기로 한 약속" 이라 작곡가 카드를 내리지 않는다(02 §3-1, 인수 조건 8-D 5).
-        List<ComposerEntity> matched = List.of();
-        List<ComposerCardDTO> cards = new ArrayList<>();
-        if (scope.searchesComposerFields()) {
-            // 작곡가별 공개 곡 수는 한 번만 집계해 카드 조립·정렬에 함께 쓴다(요청당 1회).
-            Map<Long, Long> counts = publicWorkCounts(sectionScope);
-            matched = matchingComposersWithPublicWorks(terms, counts);
-            for (ComposerEntity composer : matched.stream().limit(COMPOSER_CARD_LIMIT).toList()) {
-                cards.add(ComposerCardDTO.from(composer, counts.getOrDefault(composer.getId(), 0L)));
-            }
-        }
 
         return WorkSearchResponseDTO.builder()
                 .q(q)
-                .in(scope.name())
                 .composers(cards)
                 .composerMatchCount(matched.size())
                 .unfilteredTotal(unfilteredTotal)
-                .totalInAll(totalInAll)
-                .works(toPageResponse(page,
-                        workDtoAssembler.toSummaries(page.getContent(), terms, condition.getWholeTerm(), scope)))
+                .works(toPageResponse(page, workDtoAssembler.toSummaries(
+                        page.getContent(), terms, condition.getWholeTerm(), matchedComposerIds)))
                 .build();
     }
 
@@ -130,60 +132,7 @@ public class WorkQueryService {
         return workDtoAssembler.toSummaries(workRepository.findPopular(Section.from(section), capped));
     }
 
-    // ===== §3-9 최근 본 곡 =====
-
-    /**
-     * 브라우저가 저장한 곡 id 목록의 <b>지금 요약</b> (02 §3-9). 로그인과 무관한 공개 API 다.
-     *
-     * <p>지켜야 할 것이 둘이다. <b>요청한 순서가 곧 응답 순서</b>(브라우저가 든 "최근에 본 순" 을 서버가 다시 정하지 않는다)이고,
-     * <b>내려간 곡은 조용히 빠진다</b>(없는 곡·숨김 곡·다른 구분 — 눌러서 404 를 만나지 않게). 그래서 응답이 요청보다 짧을 수 있다.
-     * 브라우저 저장은 오염될 수 있으므로 숫자가 아닌 토큰·빈 토큰·중복은 오류가 아니라 무시이고,
-     * 10개를 넘으면 앞 10개만 쓴다({@code limit}·{@code size} 상한과 같은 관용).
-     */
-    public List<WorkSummaryDTO> recent(String ids, String section) {
-        Section scope = Section.from(section);
-        List<Long> requested = parseRecentIds(ids);
-        if (requested.isEmpty()) {
-            return List.of();
-        }
-        Map<Long, WorkEntity> found = new HashMap<>();
-        for (WorkEntity work : workRepository.findAllById(requested)) {
-            if (!work.isHidden() && work.getSection() == scope) {
-                found.put(work.getId(), work);
-            }
-        }
-        List<WorkEntity> ordered = new ArrayList<>();
-        for (Long id : requested) {
-            WorkEntity work = found.get(id);
-            if (work != null) {
-                ordered.add(work);
-            }
-        }
-        return workDtoAssembler.toSummaries(ordered);
-    }
-
-    /** 쉼표로 이은 id — 중복은 첫 번째만, 숫자가 아니면 버리고, 상한을 넘으면 앞에서 자른다. */
-    private List<Long> parseRecentIds(String ids) {
-        LinkedHashSet<Long> parsed = new LinkedHashSet<>();
-        if (ids == null) {
-            return List.of();
-        }
-        for (String token : ids.split(",")) {
-            String trimmed = token.trim();
-            if (trimmed.isEmpty()) {
-                continue;
-            }
-            try {
-                parsed.add(Long.parseLong(trimmed));
-            } catch (NumberFormatException ignored) {
-                // 브라우저 저장이 오염된 것뿐이다 — 화면 규칙이 "조용히 숨김" 이라 오류를 만들지 않는다.
-            }
-            if (parsed.size() >= RECENT_MAX) {
-                break;
-            }
-        }
-        return new ArrayList<>(parsed);
-    }
+    // 최근 본 곡(§3-9)은 2026-11-27 폐기됐다 — 쓰는 화면이 없는 공개 API 를 남기지 않는다(02 §3-9).
 
     // ===== §3-3 곡 상세 =====
 

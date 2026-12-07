@@ -8,7 +8,6 @@ import {
   composerWorksResponse,
   dashboard,
   popularWorks,
-  featuredComposers,
   searchResponse,
   workDetail,
 } from "./test/fixtures.js";
@@ -21,7 +20,6 @@ function renderApp(route, auth = "guest") {
   mockFetch([
     { url: /\/api\/works\/search/, data: { ...searchResponse(), in: "ALL", totalInAll: null } },
     { url: /\/api\/works\/popular/, data: popularWorks(3) },
-    { url: /\/api\/composers\/featured/, data: featuredComposers(3) },
     { url: /\/api\/composers\/\d+\/works/, data: composerWorksResponse() },
     { url: /\/api\/composers\/\d+(\?|$)/, data: composerDetail() },
     { url: /\/api\/composers(\?|$)/, data: composerListResponse },

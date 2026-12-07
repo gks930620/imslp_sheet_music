@@ -3,7 +3,6 @@ package com.test.test.integration;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
@@ -82,69 +81,28 @@ class ComposerApiIntegrationTest extends SheetMusicFixtureSupport {
         assertThat(ids).contains(visible).doesNotContain(noWorks, hiddenOnly);
     }
 
-    // ===== 3-6 featured =====
+    // ===== 3-6 featured — 폐기 (2026-12-07, 02 §3-6) =====
 
     @Test
-    @DisplayName("GET /api/composers/featured: 기본 8명, 곡 수 내림차순(동률 name_ko 순), 쇼팽이 1위")
-    void featured_default8ByWorkCount() throws Exception {
-        // 기대값은 CSV 를 직접 세어 만든다 — 곡을 더 큐레이션해도 이 테스트는 다시 손댈 필요가 없다.
-        List<ComposerWorkCount> expected = topComposersByWorkCount(8);
-        assertThat(expected).hasSize(8);
-
-        JsonNode data = getJson("/api/composers/featured").path("data");
-        assertThat(data).hasSize(8);
-        // 쇼팽이 피아노 독주곡 시드에서 가장 많이 큐레이션된 작곡가라는 사실은 그대로 잠근다.
-        assertThat(expected.get(0).nameOriginal()).isEqualTo(CHOPIN);
-        for (int i = 0; i < 8; i++) {
-            assertThat(data.get(i).path("nameKo").asText()).isEqualTo(expected.get(i).nameKo());
-            assertThat(data.get(i).path("nameOriginal").asText()).isEqualTo(expected.get(i).nameOriginal());
-            assertThat(data.get(i).path("workCount").asInt()).isEqualTo(expected.get(i).workCount());
+    @DisplayName("GET /api/composers/featured 는 핸들러가 사라졌다 — 그 주소를 받는 코드가 없다")
+    void featured_handlerIsGone() throws Exception {
+        // 판정 근거는 02 §3-6: 호출자 0 · /api/composers 와 중복 창구 · 공개 표면적은 줄이는 게 기본값.
+        //
+        // 🚨 **확인하는 것은 상태코드가 아니라 "핸들러가 없다" 는 사실이다.** 문이 사라지면 그 주소는
+        // `GET /api/composers/{id}` 에 걸려 `id="featured"` 로 파싱을 시도하다 400 `TYPE_MISMATCH` 가 된다
+        // (§0-2). 즉 **이 errorCode 자체가 증거다** — `/featured` 매핑이 아직 있으면 200 이 나오고,
+        // 경로가 통째로 없으면 비로그인 401 이 나온다. TYPE_MISMATCH 는 "작곡가 상세 경로까지 흘러갔다" 는 뜻뿐이다.
+        //
+        // 404 로 만들지 않는 이유는 선례 03 §35-3(폐기한 GET /api/works/recent)에 적혀 있다:
+        // 고치려면 살아 있는 모든 숫자 id 경로에 `{id:\d+}` 를 걸어야 하고, 그 거래는 일관성을 오히려 잃는다
+        // (곡 상세는 `WorkDetailApiIntegrationTest` 가 같은 400 TYPE_MISMATCH 를 이미 잠가 뒀다 —
+        //  작곡가만 404 로 바꾸면 같은 모양의 잘못된 주소에 제품이 두 가지로 답한다).
+        for (String url : new String[] {"/api/composers/featured", "/api/composers/featured?limit=3"}) {
+            mockMvc.perform(get(url))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.success").value(false))
+                    .andExpect(jsonPath("$.errorCode").value("TYPE_MISMATCH"));
         }
-        for (int i = 1; i < data.size(); i++) {
-            int prev = data.get(i - 1).path("workCount").asInt();
-            int cur = data.get(i).path("workCount").asInt();
-            assertThat(cur).isLessThanOrEqualTo(prev);
-            if (cur == prev) {
-                assertThat(data.get(i).path("nameKo").asText().compareTo(data.get(i - 1).path("nameKo").asText()))
-                        .as("동률이면 name_ko 순").isGreaterThan(0);
-            }
-        }
-        // ComposerCardDTO 필드 4개
-        assertThat(data.get(0).fieldNames()).toIterable()
-                .containsExactlyInAnyOrder("id", "nameKo", "nameOriginal", "workCount");
-    }
-
-    private record ComposerWorkCount(String nameKo, String nameOriginal, int workCount) {
-    }
-
-    /** CSV 를 직접 세어 곡 수 내림차순(동률이면 name_ko 오름차순) 상위 n명을 만든다 — featured 정렬의 독립 기대값. */
-    private List<ComposerWorkCount> topComposersByWorkCount(int limit) {
-        Map<String, Integer> counts = new HashMap<>();
-        for (Map<String, String> row : seedWorkRows()) {
-            counts.merge(row.get("composer_original"), 1, Integer::sum);
-        }
-        List<ComposerWorkCount> all = new ArrayList<>();
-        for (Map<String, String> row : seedComposerRows()) {
-            String original = row.get("name_original");
-            Integer count = counts.get(original);
-            if (count != null && count > 0) {
-                all.add(new ComposerWorkCount(row.get("name_ko"), original, count));
-            }
-        }
-        all.sort(Comparator.comparingInt(ComposerWorkCount::workCount).reversed()
-                .thenComparing(ComposerWorkCount::nameKo));
-        return all.size() <= limit ? all : all.subList(0, limit);
-    }
-
-    @Test
-    @DisplayName("featured limit=3 → 3명, limit=50 → 최대 20명")
-    void featured_limit() throws Exception {
-        mockMvc.perform(get("/api/composers/featured").param("limit", "3"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data", hasSize(3)));
-        mockMvc.perform(get("/api/composers/featured").param("limit", "50"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data", hasSize(20)));
     }
 
     // ===== 3-7 상세 =====

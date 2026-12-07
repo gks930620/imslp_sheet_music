@@ -10,21 +10,11 @@ import { expectNoText, expectText, findText } from "../../test/text.js";
 
 // 저장 키는 계약이다(03_기술결정 §22·§23). 여기서는 아직 없는 모듈을 import 하지 않고 **바깥에서** 그 값을
 // 그대로 확인한다 — 그래야 이 파일의 실패가 "모듈이 없다" 가 아니라 "화면이 아직 그렇게 동작하지 않는다" 가 된다.
-// (키 이름 자체는 `loginIntent.test.js` · `recentWorks.test.js` 가 상수로 잠근다.)
+// (키 이름 자체는 `loginIntent.test.js` 가 상수로 잠근다.)
 const LOGIN_INTENT_KEY = "sheetmusic.loginIntent";
-const RECENT_WORKS_KEY = "sheetmusic.recentWorks";
-
-function readRecentWorkIds(section = "PIANO") {
-  try {
-    return JSON.parse(localStorage.getItem(RECENT_WORKS_KEY) ?? "{}")[section] ?? [];
-  } catch {
-    return [];
-  }
-}
-
 /**
  * 곡 상세의 즐겨찾기 — 화면정의 03 §3-6(+ 09 §3), 기획 05 §1, 인수 조건 8-A 1~8 · 8-B 1~7 · 8-E 9.
- * 계약: 02 §3-3 `favorited` · §10-1 PUT/DELETE · 03_기술결정 §22(복귀 완성) · §23(최근 본 곡 저장).
+ * 계약: 02 §3-3 `favorited` · §10-1 PUT/DELETE · 03_기술결정 §22(복귀 완성).
  *
  * 이 파일이 지키는 어려운 것 셋:
  *   ⑴ 돌아왔을 때 이미 켜져 있다        (8-B 3)
@@ -327,28 +317,6 @@ describe("돌아와서 완성 — 한 번만 (8-B 3·4·6)", () => {
   });
 });
 
-describe("최근 본 곡 기록 — 정상으로 열렸을 때만 (8-E 9, 03 §23)", () => {
-  it("곡 정보가 그려지면 이 브라우저의 최근 본 곡에 맨 앞으로 들어간다. 화면 변화는 없다", async () => {
-    renderDetail();
-    await findText("월광 소나타");
-
-    await waitFor(() => expect(readRecentWorkIds("PIANO")).toEqual([WORK_ID]));
-    expectNoText("최근 본 곡");
-  });
-
-  it("404(없는 곡·숨김 곡)는 기록하지 않는다", async () => {
-    mockFetch([{ url: /\/api\/works\/21(\?|$)/, status: 404, error: "NOT_FOUND", message: "곡을 찾을 수 없어요" }]);
-    renderWithProviders(<WorkDetailPage />, { route: ROUTE, path: "/:section/works/:id", auth: "user" });
-
-    await findText("찾을 수 없는 페이지예요");
-    expect(localStorage.getItem(RECENT_WORKS_KEY)).toBeNull();
-  });
-
-  it("불러오기 실패도 기록하지 않는다", async () => {
-    mockFetch([{ url: /\/api\/works\/21(\?|$)/, reject: true }]);
-    renderWithProviders(<WorkDetailPage />, { route: ROUTE, path: "/:section/works/:id", auth: "user" });
-
-    await findText("연결을 확인해 주세요");
-    expect(readRecentWorkIds("PIANO")).toEqual([]);
-  });
-});
+// 최근 본 곡 기록 블록(3건)은 2026-11-27 **삭제**했다 — 기능이 폐기돼(기획 `01` §18-2 · `05` §4-0, 03 §34-2)
+// "곡 상세가 기록한다" 는 요구 자체가 없어졌다. 지금 계약은 그 반대이고 `RecentWorksRetired.test.jsx` 가 본다:
+// ① 곡 상세는 아무것도 저장하지 않는다 ② Layout 이 쌓인 기록을 지운다.

@@ -122,33 +122,11 @@ class PublicReadApiWithoutTestTransactionIntegrationTest extends NonTransactiona
                 .andExpect(jsonPath("$.data.works.content[0].titleKo").value("비트랜잭션 소나타"))
                 .andExpect(jsonPath("$.data.works.content[0].composer.nameKo").value("비트랜잭션작곡가"));
 
-        mockMvc.perform(get("/api/composers/featured").param("limit", "8"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[0].nameKo").value("비트랜잭션작곡가"));
+        // GET /api/composers/featured 는 2026-12-07 폐기됐다(02 §3-6).
     }
 
-    // ===== 최근 본 곡 · 내 악보 (2026-09-20 신설 — §14 "새 조회 API 는 여기 한 줄") =====
-
-    @Test
-    @DisplayName("GET /api/works/recent — 요청한 순서 그대로, 곡 카드의 작곡가가 세션 없이 채워진다")
-    void recentWorks_worksWithoutOpenSession() throws Exception {
-        Tokens admin = loginAdmin();
-        long composerId = createComposer(admin, "비트랜잭션작곡가", "Nontx, Composer");
-        ReadyWork first = createWorkWithRecommendedEdition(admin, composerId, "비트랜잭션 최근곡1", "Nontx Recent 1",
-                List.of("Op.4"), List.of(), "INTERMEDIATE", 2, "FREE");
-        ReadyWork second = createWorkWithRecommendedEdition(admin, composerId, "비트랜잭션 최근곡2", "Nontx Recent 2",
-                List.of("Op.5"), List.of(), "INTERMEDIATE", 2, "FREE");
-
-        mockMvc.perform(get("/api/works/recent")
-                        .param("ids", second.workId() + "," + first.workId())
-                        .param("section", "PIANO"))
-                .andExpect(status().isOk())
-                // 브라우저가 든 "최근에 본 순" 을 서버가 다시 정하지 않는다(02 §3-9)
-                .andExpect(jsonPath("$.data[0].id").value((int) second.workId()))
-                .andExpect(jsonPath("$.data[1].id").value((int) first.workId()))
-                .andExpect(jsonPath("$.data[0].composer.nameKo").value("비트랜잭션작곡가"))
-                .andExpect(jsonPath("$.data[0].catalogNumbers[0]").value("Op.5"));
-    }
+    // ===== 내 악보 (2026-09-20 신설 — §14 "새 조회 API 는 여기 한 줄") =====
+    // 최근 본 곡(GET /api/works/recent)은 2026-11-27 폐기됐다 — 기획 01 §18-2, 02 §3-9. 그 검증도 함께 지웠다.
 
     @Test
     @DisplayName("GET /api/me/library/favorites — 즐겨찾기 곡 카드가 세션 없이 직렬화된다")
