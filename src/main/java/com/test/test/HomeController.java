@@ -15,9 +15,14 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 @Controller
 public class HomeController {
 
-    /** 첫 세그먼트 제외 목록 + 점이 든 세그먼트(정적 파일) 제외. */
+    /**
+     * 첫 세그먼트 제외 목록 + 점이 든 세그먼트(정적 파일) 제외.
+     *
+     * <p>{@code ws-chat} 은 2026-12-07 제외 목록에서 빠졌다(02 §15-2) — 채팅방 폐기로 그 이름이 가리키는 것이
+     * 없어서, 다른 모르는 주소와 똑같이 SPA 셸로 떨어진다(= 찾을 수 없는 페이지).
+     */
     private static final String SPA_SEGMENT =
-            "^(?!api|uploads|assets|images|ws-chat|h2-console|swagger-ui|v3|actuator|oauth2|custom-oauth2|healthz|error)[^.]*";
+            "^(?!api|uploads|assets|images|h2-console|swagger-ui|v3|actuator|oauth2|custom-oauth2|healthz|error)[^.]*";
 
     @GetMapping({
             "/",

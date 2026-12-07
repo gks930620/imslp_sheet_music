@@ -16,10 +16,6 @@ export default defineConfig({
       "/uploads": "http://localhost:8104",
       "/custom-oauth2": "http://localhost:8104",
       "/login/oauth2": "http://localhost:8104",
-      "/ws-chat": {
-        target: "http://localhost:8104",
-        ws: true,
-      },
     },
   },
   // Vitest (작업자_문서/설계/03_기술결정.md §6)

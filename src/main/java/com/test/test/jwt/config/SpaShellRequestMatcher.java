@@ -14,10 +14,15 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
  */
 public class SpaShellRequestMatcher implements RequestMatcher {
 
-    /** 셸이 아닌 경로 — API·업로드 프록시·인프라·OAuth2 엔드포인트. */
+    /**
+     * 셸이 아닌 경로 — API·업로드 프록시·인프라·OAuth2 엔드포인트.
+     *
+     * <p>{@code /ws-chat} 은 2026-12-07 빠졌다(02 §15-2) — 채팅방 폐기로 핸들러가 없어졌고,
+     * {@code HomeController} 의 제외 목록과 <b>함께</b> 지워야 그 주소가 200 셸로 떨어진다(한쪽만 지우면 401·404).
+     */
     private static final List<String> EXCLUDED_PREFIXES = List.of(
             "/api", "/actuator", "/error", "/h2-console", "/swagger-ui", "/v3",
-            "/oauth2", "/custom-oauth2", "/login/oauth2", "/ws-chat", "/healthz");
+            "/oauth2", "/custom-oauth2", "/login/oauth2", "/healthz");
 
     @Override
     public boolean matches(HttpServletRequest request) {
