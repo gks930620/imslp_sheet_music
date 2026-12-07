@@ -119,6 +119,17 @@ app:
   edition:
     max-file-bytes: 104857600
 
+    # 쪽 이미지 동시 렌더 상한 (03 §33-3 ⑤, §33-5). 코드 기본값은 3인데, 실측 힙이 고해상도 스캔 1쪽 126MB 라
+    # 3이면 순간 ~380MB 다. 운영 컨테이너 메모리를 아직 모르므로 운영 기본은 2(피크 ~250MB)로 둔다 —
+    # §33-5 가 적어 둔 손댈 순서 ①이다. 낮추면 503(Retry-After) 이 조금 이르게 나는 대신 OOM 으로 전체가
+    # 죽지 않는다. 첫 기동 로그의 Heap Max Capacity(Dockerfile 의 -Xlog:gc+init)를 확인한 뒤
+    # EDITION_PAGE_RENDER_CONCURRENCY 로 3(여유 있으면)·1(모자라면)로 조절한다 — 재배포 없이 변수만 바꾼다.
+    page-render-concurrency: ${EDITION_PAGE_RENDER_CONCURRENCY:2}
+
+    # 렌더 결과 LRU 상한(바이트). 코드 기본값(64MB)과 같은 값을 환경변수로만 꺼내 둔 것이다 —
+    # 힙이 작은 컨테이너에서 가장 먼저 줄일 수 있는 손잡이다(줄이면 재렌더가 늘어난다).
+    page-cache-bytes: ${EDITION_PAGE_CACHE_BYTES:67108864}
+
   # IMSLP 수집 (03 §3)
   imslp:
     request-interval-ms: ${IMSLP_REQUEST_INTERVAL_MS:2000}

@@ -46,3 +46,11 @@ src/test/
 # uploads 768MB + 로그 787MB + DB 백업 39MB 가 전부 올라간다.
 # 운영 업로드 경로는 FILE_UPLOAD_DIR=/app/uploads 로 별도다.
 data/
+
+# 로컬 H2 덤프 (9.2MB) — 운영 이미지에 넣지 않는다.
+#   · 운영에서 실행되지 않는다: application-prod.yml 의 spring.sql.init.mode=never +
+#     LocalDbInitModePostProcessor 가 비-H2 URL 이면 환경변수로도 못 켜게 never 로 고정한다.
+#   · 그런데도 src/main/resources 에 있어 jar 에 함께 실려 갔다 — 로컬 계정 데이터(USERS 111행)를
+#     운영 산출물에 둘 이유가 없다. 이미지도 9MB 줄어든다.
+#   · 로컬 개발·테스트는 docker 를 쓰지 않으므로 영향 0.
+src/main/resources/data-local.sql
